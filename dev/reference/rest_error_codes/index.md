@@ -118,6 +118,9 @@ Do not hand-edit the tables below; regenerate them instead.
 | 100083 | `OPENCOST_NOT_ENABLED` | 404 NOT_FOUND | Cost tracking with OpenCost is not enabled on this cluster. |
 | 100084 | `OPENCOST_NAMESPACE_SHARED` | 409 CONFLICT | The project's namespace is shared with other projects, so its costs cannot be told apart. |
 | 100085 | `RESOURCE_QUOTA_EXCEEDED` | 412 PRECONDITION_FAILED | The project does not have enough quota left to start this. |
+| 100086 | `RAY_TOKEN_AUTH_NOT_ENFORCEABLE` | 412 PRECONDITION_FAILED | The Ray cluster cannot be started with token authentication. |
+| 100087 | `RAY_TOKEN_UNAVAILABLE` | 503 SERVICE_UNAVAILABLE | The authentication token of the Ray cluster could not be read. |
+| 100088 | `GRAFANA_ASSERTION_UNAVAILABLE` | 503 SERVICE_UNAVAILABLE | The dashboard identity could not be signed. |
 
 ## DatasetErrorCode
 
@@ -299,6 +302,16 @@ Do not hand-edit the tables below; regenerate them instead.
 | 130092 | `PYTHON_APP_BUSY` | 409 CONFLICT | Another start, stop or cleanup of this app is in progress. Try again in a minute. |
 | 130093 | `PYTHON_APP_AGENT_INVALID` | 400 BAD_REQUEST | The agent the app names is not an agent deployment of this project. |
 | 130094 | `DLT_JOB_FILE_COLUMNS_INVALID` | 400 BAD_REQUEST | The file columns of the ingestion job are not valid. |
+| 130095 | `DLT_JOB_FILES_CONFIG_INVALID` | 400 BAD_REQUEST | The files ingestion configuration is not valid. |
+| 130096 | `DLT_JOB_FILES_NOT_DATA_OWNER` | 403 FORBIDDEN | Only data owners can create, change or run a files ingestion job. |
+| 130097 | `DLT_JOB_FILES_DATASET_OWNED` | 409 CONFLICT | Another files ingestion job already copies into this dataset. |
+| 130098 | `DLT_JOB_FILES_INDEX_INVALID` | 400 BAD_REQUEST | The index feature group name is not valid or is already taken. |
+| 130099 | `DLT_JOB_FILES_CONFIG_IMMUTABLE` | 400 BAD_REQUEST | The mode, data source and dataset of a files ingestion job cannot change; create a new job. |
+| 130100 | `DLT_JOB_FILES_DATASET_ERROR` | 500 INTERNAL_SERVER_ERROR | Could not create or access the dataset of the files ingestion job. |
+| 130101 | `DLT_JOB_FILES_CREDENTIALS_UNAVAILABLE` | 400 BAD_REQUEST | The data source has no credentials a files ingestion job can use. |
+| 130102 | `DLT_JOB_FILES_INDEX_CREATION_FAILED` | 500 INTERNAL_SERVER_ERROR | Could not create the index feature group of the files ingestion job. |
+| 130103 | `EXECUTION_RESOURCES_INVALID` | 400 BAD_REQUEST | The resources given for the execution are not valid. |
+| 130104 | `EXECUTION_RESOURCES_NOT_FOUND` | 404 NOT_FOUND | The job has no saved execution resources with this id. |
 
 ## RequestErrorCode
 
@@ -440,6 +453,7 @@ Do not hand-edit the tables below; regenerate them instead.
 | 150128 | `PROJECT_OWNER_TRANSFER_IN_PROGRESS` | 409 CONFLICT | An ownership transfer of this project is still in progress. Try again once it has finished. |
 | 150129 | `TEAM_ROLE_CHANGE_IN_PROGRESS` | 409 CONFLICT | The role is being changed by someone else, try again. |
 | 150130 | `ROLE_NOT_ASSIGNABLE` | 403 FORBIDDEN | Your role cannot give this role, or change this member's role: it has permissions your role does not. |
+| 150131 | `MEMBER_OWNS_SEMANTIC_PROJECTS` | 409 CONFLICT | The member owns semantic projects, which must be transferred to another data owner first. |
 
 ## UserErrorCode
 
@@ -708,6 +722,25 @@ Do not hand-edit the tables below; regenerate them instead.
 | 240077 | `SERVING_SHARING_NOT_SUPPORTED` | 400 BAD_REQUEST | Only a vLLM deployment served by the LLM gateway can be shared with other projects. |
 | 240078 | `SERVING_SHARING_DISABLED` | 400 BAD_REQUEST | Sharing deployments with other projects is disabled on this cluster. |
 | 240079 | `SERVING_SHARING_PROJECT_NOT_FOUND` | 404 NOT_FOUND | The project to share the deployment with does not exist or is the owner of the deployment. |
+| 240080 | `VLLM_OMNI_NOT_ENABLED` | 400 BAD_REQUEST | vLLM-Omni is not enabled on this cluster |
+| 240081 | `LOADING_STRATEGY_NOT_SUPPORTED` | 400 BAD_REQUEST | Loading strategy not supported for this deployment |
+| 240082 | `KNATIVE_MODE_DEPRECATED` | 400 BAD_REQUEST | Knative mode is deprecated: new deployments and mode changes must use Standard mode |
+| 240083 | `AGENT_CARD_REFUSED` | 400 BAD_REQUEST | The Agent Card is not one the platform signs for this deployment |
+| 240084 | `AGENT_CARD_NOT_SIGNED` | 500 INTERNAL_SERVER_ERROR | The Agent Card could not be signed |
+| 240085 | `AGENT_CALLBACK_KEY_REFUSED` | 400 BAD_REQUEST | A callback key could not be issued for this deployment |
+| 240086 | `AGENT_CARD_SIGNER_FORBIDDEN` | 403 FORBIDDEN | Only the deployment itself, with its own workload API key, can have its Agent Card signed |
+| 240087 | `LLM_EXTERNAL_PROVIDER_NOT_FOUND` | 404 NOT_FOUND | External LLM provider not found |
+| 240088 | `LLM_EXTERNAL_PROVIDER_ALREADY_EXISTS` | 409 CONFLICT | An external LLM provider with this name already exists |
+| 240089 | `LLM_EXTERNAL_PROVIDER_NOT_VALID` | 400 BAD_REQUEST | External LLM provider not valid |
+| 240090 | `LLM_EXTERNAL_BASE_URL_NOT_VALID` | 400 BAD_REQUEST | External LLM provider base URL not valid |
+| 240091 | `LLM_EXTERNAL_MODEL_NOT_VALID` | 400 BAD_REQUEST | External LLM model not valid |
+| 240092 | `LLM_EXTERNAL_API_KEY_NOT_VALID` | 400 BAD_REQUEST | External LLM provider API key not valid |
+| 240094 | `LLM_EXTERNAL_API_KEY_STORE_ERROR` | 500 INTERNAL_SERVER_ERROR | The API key of the external LLM provider could not be stored or removed |
+| 240095 | `LLM_EXTERNAL_GRANT_NOT_VALID` | 400 BAD_REQUEST | External LLM provider grant not valid |
+| 240096 | `LLM_GATEWAY_NOT_PUBLISHED` | 400 BAD_REQUEST | The LLM gateway is not published on this cluster |
+| 240097 | `LLM_EXTERNAL_PROVIDERS_DISABLED` | 400 BAD_REQUEST | External LLM providers are disabled on this cluster |
+| 240098 | `LLM_GATEWAY_USAGE_UNAVAILABLE` | 503 SERVICE_UNAVAILABLE | LLM gateway usage is unavailable: Prometheus did not answer |
+| 240099 | `LLM_GATEWAY_USAGE_QUERY_NOT_VALID` | 400 BAD_REQUEST | LLM gateway usage query not valid |
 
 ## InferenceErrorCode
 
@@ -948,7 +981,6 @@ Do not hand-edit the tables below; regenerate them instead.
 | 270217 | `FILE_READ_ERROR` | 400 BAD_REQUEST | Failed to read file |
 | 270218 | `DOCKER_FULLNAME_ERROR` | 400 BAD_REQUEST | Failed to retrieve full docker image name |
 | 270220 | `CONNECTION_CHECKER_ERROR` | 400 BAD_REQUEST | Failure in testing connection for storage connector |
-| 270221 | `ERROR_CREATING_ONLINE_FEATURESTORE_KAFKA_OFFSET_TABLE` | 500 INTERNAL_SERVER_ERROR | An error occurred when trying to create the kafka offset table for an online feature store |
 | 270222 | `ERROR_CONSTRUCTING_VALIDATION_REPORT_DIRECTORY_PATH` | 500 INTERNAL_SERVER_ERROR | An error occurred while constructing validation report directory path |
 | 270223 | `SPINE_GROUP_ON_RIGHT_SIDE_OF_JOIN_NOT_ALLOWED` | 400 BAD_REQUEST | Spine groups cannot be used on the right sideof a feature view join. |
 | 270224 | `FEATURE_GROUP_DUPLICATE_FEATURE` | 400 BAD_REQUEST | Feature list contains duplicate |
@@ -1092,6 +1124,13 @@ Do not hand-edit the tables below; regenerate them instead.
 | 270371 | `MAIL_SYNC_JOB_ERROR` | 400 BAD_REQUEST | The mail sync job could not be set up. |
 | 270372 | `EMBEDDING_INDEX_QUOTA_EXCEEDED` | 400 BAD_REQUEST | The project has as many embedding indices as its quota allows. |
 | 270373 | `OUTLOOK_ACCESS_TOKEN_ERROR` | 400 BAD_REQUEST | Microsoft refused to issue an Outlook access token for the data source's credentials. |
+| 270374 | `ONLINEFS_OFFSETS_UNAVAILABLE` | 503 SERVICE_UNAVAILABLE | Could not read or set the Kafka offsets of OnlineFS. |
+| 270375 | `ONLINEFS_OFFSETS_TOPIC_NOT_FOUND` | 404 NOT_FOUND | No online feature group of the project writes to a topic of that name. |
+| 270376 | `ONLINEFS_OFFSETS_READ_ONLY` | 409 CONFLICT | The OnlineFS offsets of this topic cannot be changed. |
+| 270377 | `ONLINEFS_OFFSETS_TOPIC_CHANGED` | 409 CONFLICT | The topic was deleted and created again since its offsets were read. Read them again before changing them. |
+| 270378 | `ONLINEFS_OFFSET_CHANGE_INVALID` | 400 BAD_REQUEST | Invalid OnlineFS offset change. |
+| 270379 | `ILLEGAL_S3_CONNECTOR_ENDPOINT` | 400 BAD_REQUEST | Illegal S3 connector endpoint. |
+| 270380 | `STORAGE_CONNECTOR_HAS_FILES_JOBS` | 400 BAD_REQUEST | Delete the files ingestion jobs of the data source before deleting the data source. |
 
 ## AirflowErrorCode
 
@@ -1228,6 +1267,8 @@ Do not hand-edit the tables below; regenerate them instead.
 | 370011 | `TAG_PATH_NOT_TAGGABLE` | 400 BAD_REQUEST | Only dataset roots can be tagged. Tagging a file or a directory inside a dataset is no longer supported. |
 | 370012 | `TAG_WRITE_DENIED` | 403 FORBIDDEN | Not allowed to change the tags of this dataset. |
 | 370013 | `TAG_MIGRATION_PENDING` | 409 CONFLICT | This dataset still has legacy tags in HopsFS that could not be migrated. Resolve them before changing its tags. |
+| 370014 | `TAG_SCHEMA_IN_USE` | 409 CONFLICT | The tag schema is still in use and cannot be deleted. |
+| 370015 | `TAG_SCHEMA_NAME_HAS_HISTORY` | 409 CONFLICT | A deleted tag schema of this name left archived values in the tag history. Choose another name. |
 
 ## CloudErrorCode
 
@@ -1436,6 +1477,7 @@ Do not hand-edit the tables below; regenerate them instead.
 | 560003 | `SUPERSET_DISABLED` | 400 BAD_REQUEST | Superset is disabled |
 | 560004 | `FORBIDDEN` | 403 FORBIDDEN | Forbidden from accessing Superset resource |
 | 560005 | `INVALID_PARAMETER` | 400 BAD_REQUEST | Invalid parameter provided for Superset API request |
+| 560006 | `MCP_UNAVAILABLE` | 503 SERVICE_UNAVAILABLE | Superset's MCP service is not deployed on this cluster |
 
 ## ProxyErrorCode
 
@@ -1479,6 +1521,35 @@ Do not hand-edit the tables below; regenerate them instead.
 | 590010 | `PROJECT_ROLE_BUSY` | 409 CONFLICT | The project role is being assigned or changed by someone else, try again |
 | 590011 | `PROJECT_ROLE_VERSION_REQUIRED` | 400 BAD_REQUEST | The version of the project role being changed is required |
 | 590012 | `PROJECT_ROLE_REMOVES_NOTHING` | 400 BAD_REQUEST | A project role must remove at least one permission from its base role |
+
+## SemanticLayerErrorCode
+
+| Code | Name | HTTP status | Message |
+| --- | --- | --- | --- |
+| 600000 | `SEMANTIC_LAYER_DISABLED` | 404 NOT_FOUND | The semantic layer is not enabled on this cluster |
+| 600001 | `SEMANTIC_LAYER_NOT_FOUND` | 404 NOT_FOUND | Semantic project not found |
+| 600002 | `SEMANTIC_LAYER_BUILD_NOT_FOUND` | 404 NOT_FOUND | Semantic layer build not found |
+| 600003 | `SEMANTIC_LAYER_FORBIDDEN` | 403 FORBIDDEN | Not allowed to access this semantic project |
+| 600004 | `SEMANTIC_LAYER_ILLEGAL_ARGUMENT` | 400 BAD_REQUEST | Illegal argument provided |
+| 600005 | `SEMANTIC_LAYER_ALREADY_EXISTS` | 409 CONFLICT | A semantic project with this name already exists in the project |
+| 600006 | `SEMANTIC_LAYER_BUILD_NOT_VALID` | 409 CONFLICT | Only a valid build can be promoted |
+| 600007 | `SEMANTIC_LAYER_ARTIFACT_NOT_FOUND` | 404 NOT_FOUND | The build has no compiled document |
+| 600008 | `SEMANTIC_LAYER_ROOT_PATH_NOT_FOUND` | 404 NOT_FOUND | The semantic project's root path does not exist |
+| 600009 | `SEMANTIC_LAYER_STORAGE_ERROR` | 500 INTERNAL_SERVER_ERROR | Failed to read or write the semantic layer files |
+| 600010 | `SEMANTIC_LAYER_GATEWAY_ERROR` | 502 BAD_GATEWAY | The semantic layer gateway could not compile the files |
+| 600011 | `SEMANTIC_LAYER_SETTINGS_CHANGED` | 409 CONFLICT | The semantic project's settings changed while its files were read; compile again |
+| 600012 | `SEMANTIC_LAYER_INVALID_QUERY` | 400 BAD_REQUEST | Unknown metric or group-by, or the metrics share no time dimension |
+| 600013 | `SEMANTIC_LAYER_NO_VALID_BUILD` | 409 CONFLICT | The semantic project has no valid build |
+| 600014 | `SEMANTIC_LAYER_DASHBOARDS_DISABLED` | 503 SERVICE_UNAVAILABLE | Superset dashboards from the semantic layer are not enabled |
+| 600015 | `SEMANTIC_LAYER_SUPERSET_ERROR` | 503 SERVICE_UNAVAILABLE | Superset did not answer |
+| 600020 | `SEMANTIC_LAYER_EXPORT_NOT_FOUND` | 404 NOT_FOUND | Export not found in the semantic project's current build |
+| 600021 | `SEMANTIC_LAYER_EXPORT_NOT_RUNNABLE` | 409 CONFLICT | The export has no job that can run |
+| 600022 | `SEMANTIC_LAYER_EXPORT_STATUS_REFUSED` | 403 FORBIDDEN | Only the running execution of the export's job reports its status |
+| 600060 | `SEMANTIC_LAYER_FILE_NOT_FOUND` | 404 NOT_FOUND | The definition file does not exist |
+| 600061 | `SEMANTIC_LAYER_FILE_CHANGED` | 412 PRECONDITION_FAILED | The definition file is not the version the request names |
+| 600062 | `SEMANTIC_LAYER_PRECONDITION_REQUIRED` | 428 PRECONDITION_REQUIRED | A write of a definition file needs If-Match or If-None-Match: * |
+| 600063 | `SEMANTIC_LAYER_READ_ONLY` | 409 CONFLICT | The semantic project's files cannot be edited here |
+| 600064 | `SEMANTIC_LAYER_VALIDATION_BUSY` | 429 TOO_MANY_REQUESTS | Too many validations are running; try again shortly |
 
 ## SchemaRegistryErrorCode
 

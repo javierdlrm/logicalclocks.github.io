@@ -80,7 +80,9 @@ After configuring backups, go to the cluster settings and choose Backup under In
   <figcaption>Backup overview page</figcaption>
 </figure>
 
-If any service is misconfigured, the backup status shows as `partial`. In the example below, Velero is disabled because it was not configured correctly. Fix partial backups before relying on them for recovery.
+If any service is misconfigured, the backup status shows as `partial`.
+In the example below, the Kubernetes backup (Velero) is disabled because it was not configured correctly.
+Fix partial backups before relying on them for recovery.
 
 <figure>
   <img width="800px" src="../../../../assets/images/admin/ha_dr/backup_partial.png" alt="Backup overview page (partial setup)"/>
@@ -189,7 +191,7 @@ Hopsworks supports two restore modes:
 !!! Note
     Use the exact Hopsworks version that was used to create the backup.
 
-### New Cluster Restore
+### New Cluster Restore { #new-cluster-restore }
 
 The new cluster restore process has two phases:
 

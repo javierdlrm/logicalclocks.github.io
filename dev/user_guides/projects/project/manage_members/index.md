@@ -128,6 +128,37 @@ Two cases where nothing is transferred, and one where the removal is refused:
 | The member being removed has no home directory | Nothing to transfer |
 | Removing the member would leave the project with no data owner | The removal is refused. Give another member the data owner role first |
 
+### What happens to the semantic projects a removed member owns
+
+The export jobs of a [semantic project][semantic-builds-owner] run as its owner, so removing the owner hands the semantic project over in the same request, to the data owner chosen to take the member's files when that data owner's role allows _Semantic layer: Run exports_, and otherwise to the data owner doing the removal.
+The remove dialog says who receives them.
+When neither can take them, the removal is refused with `MEMBER_OWNS_SEMANTIC_PROJECTS` and a message that names the semantic projects; transfer them first, see [When the owner leaves the project][semantic-builds-owner-removal].
+A member who owns semantic projects and leaves the project themselves names a data owner to take their files, or transfers the semantic projects first.
+
+### What happens to a member's Superset content { #member-superset-content }
+
+Each member reaches the project's Feature Store in [Superset][superset-database-connections] through an online feature store connection and a Trino connection of their own, and the datasets they create sit on those connections.
+When the member loses the access a connection relies on, Hopsworks deletes it.
+Superset deletes the saved queries and SQL Lab tabs on the connection with it, so copy the SQL you want to keep before the change.
+Superset refuses to delete a connection that datasets or alerts use, or a chart that a report uses, so Hopsworks first deletes the datasets on the connection, the charts built on them, and the alerts and reports on those charts or on the connection.
+Dashboards keep their other charts.
+
+| Change | Connections deleted |
+| --- | --- |
+| The member is removed | The online feature store and Trino connections |
+| The member's role changes to Observer, or to Feature store restricted while they hold no grant on an online feature group | The online feature store connection, since these roles hold no privilege in the project's online database |
+| A Feature store restricted member's last grant on an online feature group is revoked, see [Unsharing][unsharing], or that feature group is deleted or stops serving online | The online feature store connection |
+
+Clearing a feature group, and each full load of a DLT ingestion job, deletes the feature group and creates it again.
+The grants on it go with the old feature group, but the member's Superset connection is kept, with what is built on it, so granting them the new feature group gives them back their content.
+
+When the member has a connection to lose, the remove dialog warns that its saved queries go with it, how many SQL Lab tabs, datasets, charts, alerts and reports are deleted, and how many dashboards lose charts.
+A role change that deletes a connection asks you to type a confirmation first, with the same warning.
+When Hopsworks cannot check the connection, the dialog says Superset content may be deleted.
+The Python SDK and the REST API make the same changes without a warning.
+
+Removing a member also revokes their Feature store restricted grants, so a member added back starts with none.
+
 ## Transfer ownership
 
 The project owner can hand the project to another Data owner of the project.
@@ -172,10 +203,11 @@ for member in project.get_members():
 # Change a member's role
 project.get_members_api().update_role("alice@example.com", "Observer")
 
-# Remove a member. Their files go to the longest-serving data owner
+# Remove a member. Their files go to the longest-serving data owner,
+# and the semantic projects they own to you
 project.remove_member("alice@example.com")
 
-# Name the data owner that takes over their files
+# Name the data owner that takes over their files and semantic projects
 project.remove_member("alice@example.com", new_file_owner="carol@example.com")
 
 # Delete their files instead of handing them over

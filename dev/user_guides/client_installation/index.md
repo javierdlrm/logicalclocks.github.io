@@ -146,7 +146,8 @@ Pass `--no-launch` to record the system only.
 
 `hops factory run` registers each system with the project, by the HopsFS directory of its code, or by its GitHub repository when you build from an external client.
 A GitHub repository the build creates, an example's included, is named `hops-<slug>`. When you already have a repository of that name, it is `hops-<slug>-<project>`, and when that is taken too, `hops-<slug>-<project>-2`, `hops-<slug>-<project>-3` and so on.
-**Factory**, in the project menu below Catalog, opens on a box: describe the system you want, and Platform Intelligence finds the project's factories that could build it, up to five.
+**Factory** comes right after **Model Registry** in the project menu, or after **Feature Views** when the Data Science profile is off.
+It opens on a box: describe the system you want, and Platform Intelligence finds the project's factories that could build it, up to five.
 They show as buttons below the box, the most likely highlighted in the middle; a box above them says why the selected factory fits and what it would build, and picking another factory explains that one.
 The green **Build** button opens the selected factory's form, at its blueprint when the description is one, filled in with what the description says, for you to check and press **Create**.
 This needs Platform Intelligence configured on the cluster; without it the box is not shown, and you pick a factory from **From Template**.
@@ -411,7 +412,7 @@ The `hops-factory` skill lists every field type and rule.
 
 ## Hopsworks Java Library
 
-If you want to interact with the Hopsworks Feature Store from environments such as Spark or Beam, you can use the Hopsworks Feature Store (Hopsworks) Java library.
+If you want to interact with the Hopsworks Feature Store from Java environments such as Spark, you can use the Hopsworks Feature Store (Hopsworks) Java library.
 
 !!! note "Feature Store Only"
 
@@ -459,24 +460,13 @@ The `artifactId` for the Spark build is `hsfs-spark-spark{spark.version}`, if yo
 ```xml
 <dependency>
     <groupId>com.logicalclocks</groupId>
-    <artifactId>hsfs-spark-spark3.1</artifactId>
+    <artifactId>hsfs-spark-spark4.1</artifactId>
     <version>${hsfs.version}</version>
 </dependency>
 ```
 
-Hopsworks provides builds for Spark 3.1, 3.3 and 3.5. The builds are also provided as JAR files which can be downloaded from [Hopsworks repository](https://repo.hops.works/master/hsfs)
-
-### Beam
-
-The `artifactId` for the Beam build is `hsfs-beam`, if you are using Maven as build tool, you can add the following dependency:
-
-```xml
-<dependency>
-    <groupId>com.logicalclocks</groupId>
-    <artifactId>hsfs-beam</artifactId>
-    <version>${hsfs.version}</version>
-</dependency>
-```
+Hopsworks provides a build for Spark 4.1 and Scala 2.13.
+The build is also available as a JAR file from the [Hopsworks repository](https://repo.hops.works/master/hsfs).
 
 ## Next Steps
 

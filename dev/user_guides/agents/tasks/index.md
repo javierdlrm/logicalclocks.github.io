@@ -40,7 +40,7 @@ alerts, log capture, and execution history you do for any other Hopsworks job.
 
 3. **The `agent-job` Python environment** (or a clone of it) - this is the
    runtime base image. It's installed by default; clone it in
-   Project Settings -> Python Environments if you need to layer additional
+   Compute -> Environment if you need to layer additional
    libraries on top.
 
 ## UI
@@ -182,7 +182,7 @@ cat > my-agent-task.json <<EOF
   "type": "agentJobConfiguration",
   "appName": "data-quality-check",
   "prompt": "Check all feature groups for nulls and report findings",
-  "model": "claude-sonnet-4-5",
+  "model": "claude-sonnet-5-5",
   "maxTurns": 25,
   "permissionPreset": "READ_ONLY",
   "refs": [
@@ -215,7 +215,7 @@ fields are:
 | `prompt` | string | yes | - | The task |
 | `provider` | string | no | `"claude"` | `"claude"` or `"codex"` |
 | `cliArgs` | string | no | - | Extra codex CLI flags (codex only) |
-| `model` | string | no | `claude-sonnet-4-5` | Provider-specific model ID |
+| `model` | string | no | `claude-sonnet-5-5` | Provider-specific model ID |
 | `maxTurns` | int | no | 50 | Claude only |
 | `maxBudgetUsd` | float | no | - | Claude only, max 100 |
 | `permissionPreset` | string | no | `READ_ONLY` | `READ_ONLY` / `OPERATOR` / `FULL` |

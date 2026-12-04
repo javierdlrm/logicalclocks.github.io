@@ -80,6 +80,7 @@
 - [BigQuery](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/bigquery/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/bigquery/index.md))
 - [GCS](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gcs/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gcs/index.md))
 - [SQL](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sql/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sql/index.md))
+- [Elasticsearch](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/elasticsearch/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/elasticsearch/index.md))
 - [CRM, Sales & Analytics](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/crm_sales_analytics/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/crm_sales_analytics/index.md))
 - [REST API](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/rest_api/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/rest_api/index.md))
 - [Unity Catalog](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/unity_catalog/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/unity_catalog/index.md))
@@ -88,7 +89,10 @@
 - [Gmail](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/index.md))
 - [Outlook](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/outlook/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/outlook/index.md))
 - [SharePoint](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sharepoint/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sharepoint/index.md))
+- [SFTP](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sftp/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sftp/index.md))
+- [Google Drive](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_drive/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_drive/index.md))
 - [Usage](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/usage/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/usage/index.md))
+- [Copy files into a dataset](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/files_ingestion/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/files_ingestion/index.md))
 
 #### Feature Group
 - [Feature Group User Guides](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/index.md))
@@ -99,6 +103,7 @@
 - [Ingest Data with dltHub](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/ingest_with_dlthub/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/ingest_with_dlthub/index.md))
 - [Create Spine](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/create_spine/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/create_spine/index.md))
 - [Deprecate](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/deprecation/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/deprecation/index.md))
+- [Delete](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/delete/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/delete/index.md))
 - [Data Types and Schema management](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/data_types/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/data_types/index.md))
 - [Statistics](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/statistics/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/statistics/index.md))
 
@@ -144,7 +149,6 @@
 - [Designer](https://docs.hopsworks.ai/latest/user_guides/integrations/mlstudio_designer/) ([md](https://docs.hopsworks.ai/latest/user_guides/integrations/mlstudio_designer/index.md))
 - [Notebooks](https://docs.hopsworks.ai/latest/user_guides/integrations/mlstudio_notebooks/) ([md](https://docs.hopsworks.ai/latest/user_guides/integrations/mlstudio_notebooks/index.md))
 - [Apache Spark](https://docs.hopsworks.ai/latest/user_guides/integrations/spark/) ([md](https://docs.hopsworks.ai/latest/user_guides/integrations/spark/index.md))
-- [Apache Beam](https://docs.hopsworks.ai/latest/user_guides/integrations/beam/) ([md](https://docs.hopsworks.ai/latest/user_guides/integrations/beam/index.md))
 - [Java](https://docs.hopsworks.ai/latest/user_guides/integrations/java/) ([md](https://docs.hopsworks.ai/latest/user_guides/integrations/java/index.md))
 
 #### Kafka
@@ -180,7 +184,6 @@
 #### Projects
 - [Create Project](https://docs.hopsworks.ai/latest/user_guides/projects/project/create_project/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/create_project/index.md))
 - [Manage Members](https://docs.hopsworks.ai/latest/user_guides/projects/project/manage_members/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/manage_members/index.md))
-- [Wizard](https://docs.hopsworks.ai/latest/user_guides/projects/wizard/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/wizard/index.md))
 - [Search](https://docs.hopsworks.ai/latest/user_guides/projects/search/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/search/index.md))
 - [Dataset Sharing](https://docs.hopsworks.ai/latest/user_guides/projects/datasets/sharing/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/datasets/sharing/index.md))
 
@@ -214,6 +217,7 @@
 - [Run PySpark Notebook](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/spark_notebook/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/spark_notebook/index.md))
 - [Run Ray Notebook](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/ray_notebook/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/ray_notebook/index.md))
 - [Remote Filesystem Driver](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/remote_filesystem_driver/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/remote_filesystem_driver/index.md))
+- [Customize Jupyter](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/jupyterlab_settings/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/jupyterlab_settings/index.md))
 - [Session Capacity Warnings](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/session_capacity_warnings/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jupyter/session_capacity_warnings/index.md))
 
 #### Terminal
@@ -228,6 +232,7 @@
 - [Run Spark Job](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/spark_job/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/spark_job/index.md))
 - [Run Ray Job](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/ray_job/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/ray_job/index.md))
 - [Scheduling](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/schedule_job/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/schedule_job/index.md))
+- [Run with Different Resources](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/run_with_resources/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/run_with_resources/index.md))
 - [Batch Feature Pipelines](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/batch_feature_pipeline/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/jobs/batch_feature_pipeline/index.md))
 
 #### K8s Scheduling
@@ -252,6 +257,30 @@
 - [Query Engine](https://docs.hopsworks.ai/latest/user_guides/projects/trino/query_engine/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/trino/query_engine/index.md))
 - [Trino Catalogs](https://docs.hopsworks.ai/latest/user_guides/projects/trino/catalogs/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/trino/catalogs/index.md))
 - [Sharing](https://docs.hopsworks.ai/latest/user_guides/projects/trino/sharing/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/trino/sharing/index.md))
+
+#### Semantic Layer
+- [Semantic Layer Guides](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/index.md))
+- [Overview](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/overview/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/overview/index.md))
+- [Roles and Permissions](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/roles/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/roles/index.md))
+- [Get Started](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/get_started/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/get_started/index.md))
+- [Ecommerce Blueprint](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/ecommerce_blueprint/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/ecommerce_blueprint/index.md))
+- [Define Metrics](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/define_metrics/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/define_metrics/index.md))
+- [Metric Types](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/metric_types/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/metric_types/index.md))
+- [Time Spine](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/time_spine/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/time_spine/index.md))
+- [Edit Definitions in the UI](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/editor/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/editor/index.md))
+- [Compile and Builds](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/builds/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/builds/index.md))
+- [Validation Rules](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/validation_rules/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/validation_rules/index.md))
+- [Tags](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/tags/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/tags/index.md))
+- [Query Metrics](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/query/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/query/index.md))
+- [Saved Queries](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/saved_queries/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/saved_queries/index.md))
+- [Result Cache](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/caching/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/caching/index.md))
+- [Query History](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/query_history/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/query_history/index.md))
+- [Connect dbt Clients](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/connect_clients/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/connect_clients/index.md))
+- [Connect BI Tools](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/bi_tools/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/bi_tools/index.md))
+- [Excel and ODBC](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/excel_odbc/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/excel_odbc/index.md))
+- [Metric Exports](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/exports/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/exports/index.md))
+- [Dashboards in Superset](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/dashboards/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/dashboards/index.md))
+- [Agent Tools](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/agent_tools/) ([md](https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/agent_tools/index.md))
 - [Superset](https://docs.hopsworks.ai/latest/user_guides/projects/superset/superset/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/superset/superset/index.md))
 
 ### MLOps
@@ -289,6 +318,7 @@
 - [Autoscaling](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/autoscaling/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/autoscaling/index.md))
 - [Scheduling](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/scheduling/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/scheduling/index.md))
 - [API Protocol](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/api-protocol/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/api-protocol/index.md))
+- [Loading Strategy](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/loading-strategy/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/loading-strategy/index.md))
 - [REST API](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/rest-api/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/rest-api/index.md))
 - [Troubleshooting](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/troubleshooting/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/troubleshooting/index.md))
 - [External Access](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/external-access/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/external-access/index.md))
@@ -309,6 +339,7 @@
 
 #### Agent Deployments
 - [How To Run An Agent Deployment](https://docs.hopsworks.ai/latest/user_guides/agents/deployments/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/deployments/index.md))
+- [A2A](https://docs.hopsworks.ai/latest/user_guides/agents/a2a/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/a2a/index.md))
 - [Agent Memory](https://docs.hopsworks.ai/latest/user_guides/agents/memory/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/memory/index.md))
 - [Feedback](https://docs.hopsworks.ai/latest/user_guides/agents/feedback/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/feedback/index.md))
 - [Evaluation](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/index.md))
@@ -322,6 +353,9 @@
 
 ### Cloud Installation
 - [AWS - Getting Started](https://docs.hopsworks.ai/latest/setup_installation/aws/getting_started/) ([md](https://docs.hopsworks.ai/latest/setup_installation/aws/getting_started/index.md))
+- [AWS - Private EKS Clusters](https://docs.hopsworks.ai/latest/setup_installation/aws/private_cluster/) ([md](https://docs.hopsworks.ai/latest/setup_installation/aws/private_cluster/index.md))
+- [AWS - Kubernetes Upgrades](https://docs.hopsworks.ai/latest/setup_installation/aws/kubernetes_upgrade/) ([md](https://docs.hopsworks.ai/latest/setup_installation/aws/kubernetes_upgrade/index.md))
+- [AWS - Autoscaling with Karpenter](https://docs.hopsworks.ai/latest/setup_installation/aws/karpenter/) ([md](https://docs.hopsworks.ai/latest/setup_installation/aws/karpenter/index.md))
 - [Azure - Getting Started](https://docs.hopsworks.ai/latest/setup_installation/azure/getting_started/) ([md](https://docs.hopsworks.ai/latest/setup_installation/azure/getting_started/index.md))
 - [GCP - Getting Started](https://docs.hopsworks.ai/latest/setup_installation/gcp/getting_started/) ([md](https://docs.hopsworks.ai/latest/setup_installation/gcp/getting_started/index.md))
 
@@ -337,14 +371,21 @@
 - [User Management](https://docs.hopsworks.ai/latest/setup_installation/admin/user/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/user/index.md))
 - [Project Management](https://docs.hopsworks.ai/latest/setup_installation/admin/project/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/project/index.md))
 - [Custom Project Roles](https://docs.hopsworks.ai/latest/setup_installation/admin/project_roles/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/project_roles/index.md))
+- [Banners](https://docs.hopsworks.ai/latest/setup_installation/admin/banner/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/banner/index.md))
+- [Branding](https://docs.hopsworks.ai/latest/setup_installation/admin/branding/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/branding/index.md))
 - [Configure Alerts](https://docs.hopsworks.ai/latest/setup_installation/admin/alert/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/alert/index.md))
 - [IAM Role Chaining](https://docs.hopsworks.ai/latest/setup_installation/admin/roleChaining/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/roleChaining/index.md))
+- [Private CA Trust](https://docs.hopsworks.ai/latest/setup_installation/admin/private_ca/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/private_ca/index.md))
 - [Configure Project Mapping](https://docs.hopsworks.ai/latest/setup_installation/admin/configure-project-mapping/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/configure-project-mapping/index.md))
 - [Airflow 3 operator notes](https://docs.hopsworks.ai/latest/setup_installation/admin/airflow3/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/airflow3/index.md))
 - [Search Index](https://docs.hopsworks.ai/latest/setup_installation/admin/search_index/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/search_index/index.md))
 - [HopsFS DataNode Drain](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_datanode_drain/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_datanode_drain/index.md))
 - [HopsFS CSI Driver](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_csi/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_csi/index.md))
 - [Dedicated Node Pools](https://docs.hopsworks.ai/latest/setup_installation/admin/node_pools/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/node_pools/index.md))
+- [Compute Allocation](https://docs.hopsworks.ai/latest/setup_installation/admin/compute_allocation/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/compute_allocation/index.md))
+- [Private Registries and Air Gap](https://docs.hopsworks.ai/latest/setup_installation/admin/private_registry/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/private_registry/index.md))
+- [Shared Load Balancers on AWS](https://docs.hopsworks.ai/latest/setup_installation/admin/shared_load_balancers/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/shared_load_balancers/index.md))
+- [Satellite Clusters](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_clusters/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_clusters/index.md))
 - [KEDA Autoscaling](https://docs.hopsworks.ai/latest/setup_installation/admin/keda/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/keda/index.md))
 - [Envoy Gateway](https://docs.hopsworks.ai/latest/setup_installation/admin/envoy_gateway/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/envoy_gateway/index.md))
 - [LLM Gateway](https://docs.hopsworks.ai/latest/setup_installation/admin/llm_gateway/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/llm_gateway/index.md))
@@ -394,8 +435,10 @@
 - [Service Operations](https://docs.hopsworks.ai/latest/setup_installation/admin/operationLogs/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/operationLogs/index.md))
 - [Query Engine (Trino)](https://docs.hopsworks.ai/latest/setup_installation/admin/trino/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/trino/index.md))
 - [Superset](https://docs.hopsworks.ai/latest/setup_installation/admin/superset/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/superset/index.md))
+- [Semantic Layer](https://docs.hopsworks.ai/latest/setup_installation/admin/semantic_layer/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/semantic_layer/index.md))
 - [GPU Scheduling with Run:ai](https://docs.hopsworks.ai/latest/setup_installation/admin/run_ai/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/run_ai/index.md))
 - [Triton Inference Server](https://docs.hopsworks.ai/latest/setup_installation/admin/triton/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/triton/index.md))
+- [vLLM Serving Runtimes](https://docs.hopsworks.ai/latest/setup_installation/admin/vllm/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/vllm/index.md))
 
 ### Helm Chart Values Reference
 - [Helm chart values reference](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/index.md))
@@ -424,6 +467,7 @@
 - [prometheus](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/prometheus/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/prometheus/index.md))
 - [ray](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/ray/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/ray/index.md))
 - [rondb](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/rondb/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/rondb/index.md))
+- [semantic-gateway](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/semantic-gateway/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/semantic-gateway/index.md))
 - [spark](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/spark/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/spark/index.md))
 - [superset](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/superset/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/superset/index.md))
 - [trino](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/trino/) ([md](https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_values/trino/index.md))
@@ -458,6 +502,7 @@
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> rest​_endpoint](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/rest_endpoint/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/rest_endpoint/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> search​_api](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/search_api/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/search_api/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> secret​_api](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/secret_api/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/secret_api/index.md))
+- [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> semantic​_layer​_api](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/semantic_layer_api/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/semantic_layer_api/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> superset​_api](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/superset_api/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/superset_api/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> tag​_schemas​_api](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/tag_schemas_api/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/tag_schemas_api/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> trino​_api](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/trino_api/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/core/trino_api/index.md))
@@ -480,6 +525,7 @@
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> project](https://docs.hopsworks.ai/latest/python-api/hopsworks/project/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/project/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> project​_member](https://docs.hopsworks.ai/latest/python-api/hopsworks/project_member/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/project_member/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> secret](https://docs.hopsworks.ai/latest/python-api/hopsworks/secret/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/secret/index.md))
+- [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> semantic​_layer](https://docs.hopsworks.ai/latest/python-api/hopsworks/semantic_layer/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/semantic_layer/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> spark](https://docs.hopsworks.ai/latest/python-api/hopsworks/spark/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/spark/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> tag](https://docs.hopsworks.ai/latest/python-api/hopsworks/tag/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/tag/index.md))
 - [<code class="doc-symbol doc-symbol-nav doc-symbol-module"></code> triggered​_alert](https://docs.hopsworks.ai/latest/python-api/hopsworks/triggered_alert/) ([md](https://docs.hopsworks.ai/latest/python-api/hopsworks/triggered_alert/index.md))

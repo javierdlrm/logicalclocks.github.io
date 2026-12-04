@@ -13,7 +13,7 @@ The commands assume Hopsworks is installed in the `hopsworks` namespace.
 | ------- | ---------- | ----------------- |
 | [5.0.x to 5.1.x][upgrade-50-to-51] | 1.3.x to 2.19.x | Kubernetes 1.34 or later before the upgrade, a first Helm 4 upgrade, and from 5.0.13 or earlier to 5.1.2 or later [the Trino query history][upgrade-trino-query-history]. |
 | [5.1.x to 5.2.x][upgrade-51-to-52] | 2.19.x to 3.8.0: upgrade to 5.2.1 or later | The index pass, Kafka moves to KRaft, KEDA, Kubernetes 1.37 only afterwards, Trino, from 5.2.2 [OnlineFS and the schema migrations][upgrade-changes-from-522], from 5.2.3 with your own image registry [the Envoy image of Python apps][upgrade-changes-from-523], and from 5.2.5 [Istio 1.30][upgrade-istio-130]. |
-| [5.2.x to 5.3.x][upgrade-52-to-53] | stays on 3.8.0 | [Additional prerequisites][upgrade-additional-prerequisites], [Strimzi 1.3][upgrade-strimzi-13] with central before its satellites, ICEBERG feature groups in Trino, the Filebeat registry, with your own pipelines, outputs or plugins [Logstash 9][upgrade-logstash-9], the memory of the OTLP sidecar of agent deployments, [Envoy Gateway][upgrade-envoy-gateway] and [LLM Gateway][upgrade-llm-gateway] when turned on, with an external Kafka [the topics Hopsworks creates and deletes on it][upgrade-byok-topics], [notification topics and shared feature stores][upgrade-notification-topics], from 5.2.0 [the subset shares in Trino][upgrade-trino-subset-shares] and the OpenSearch security configuration, and from 5.2.0 or 5.2.1 [OnlineFS and the schema migrations][upgrade-changes-from-522]. |
+| [5.2.x to 5.3.x][upgrade-52-to-53] | stays on 3.8.0 | [Additional prerequisites][upgrade-additional-prerequisites], with applications or tools that run SQL on the RonDB SQL nodes [local storage engines refused][upgrade-serving-storage-engines], [Strimzi 1.3][upgrade-strimzi-13] with central before its satellites, ICEBERG feature groups in Trino, the Filebeat registry, with your own pipelines, outputs or plugins [Logstash 9][upgrade-logstash-9], the memory of the OTLP sidecar of agent deployments, [Ray clusters][upgrade-ray-clusters], [running Jupyter servers][upgrade-53-jupyter-servers], with your own Grafana settings [Grafana sign-in][upgrade-grafana-sign-in], from 5.2.5 or later [Istio 1.31][upgrade-istio-131], [Envoy Gateway][upgrade-envoy-gateway] and [LLM Gateway][upgrade-llm-gateway] when turned on, [Knative mode deprecated][upgrade-knative-mode-deprecated], with an external Kafka [the topics Hopsworks creates and deletes on it][upgrade-byok-topics], [notification topics and shared feature stores][upgrade-notification-topics], [the statistics settings][upgrade-statistics-defaults], from 5.2.0 [the subset shares in Trino][upgrade-trino-subset-shares] and the OpenSearch security configuration, and from 5.2.0 or 5.2.1 [OnlineFS and the schema migrations][upgrade-changes-from-522]. |
 
 ## Before every upgrade { #upgrade-before-every-upgrade }
 
@@ -205,11 +205,36 @@ consul {
 
 This is the form for the default setup, in which the chart configures the cluster DNS through the `coredns` ConfigMap and sets `CONSUL_SERVER` on the CoreDNS Deployment.
 
+### A HopsFS schema migration is recorded as failed { #upgrade-migration-rondb-restart }
+
+After an upgrade from 5.2.4 or earlier to 5.2.5, the new `namenode` pod can stay in `Init:CrashLoopBackOff`, with its `initialize-flyway` container logging ``ERROR: Schema `hops` contains a failed migration to version 3.4.3.4 !`` on every retry.
+The migration started before the upgrade restarted RonDB, and the restart interrupted it.
+This is fixed in 5.2.6, as described under [Schema migrations wait for the RonDB restart][upgrade-migrations-wait-rondb].
+To recover a cluster in that state, contact Hopsworks support.
+
 ## 5.2.x to 5.3.x { #upgrade-52-to-53 }
 
 OpenSearch stays on 3.8.0.
 An upgrade from 5.2.0 or 5.2.1 also gets the [changes from 5.2.2][upgrade-changes-from-522].
 An upgrade from 5.2.0 also crosses two changes of 5.2.1, described under 5.1.x to 5.2.x: [Feature groups shared with a subset of their features][upgrade-trino-subset-shares], and the OpenSearch [Security configuration][opensearch-security-configuration], which addresses a vulnerability.
+
+### Consul ACL initialization with ArgoCD 3.6.4 { #upgrade-53-consul-argocd-diff }
+
+With server-side diff enabled, a completed `consul-server-acl-init` Job can block an upgrade that changes its image or another immutable pod-template field.
+ArgoCD 3.6.4 enables server-side diff when the Application uses `ServerSideApply=true`.
+The Application reports `ComparisonError` with `spec.template` and `field is immutable` before the upgrade hook runs.
+
+When upgrading to a chart that includes the Consul ACL-init repair hook, set this annotation on the Hopsworks ArgoCD Application before advancing its target revision:
+
+```yaml
+metadata:
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=false
+```
+
+Preserve any other comma-separated compare options and keep your existing sync options, including `ServerSideApply=true`.
+If the upgrade is already blocked on this error, apply the annotation and request a hard refresh of the Application.
+Once the target Job has completed and the Application is Synced and Healthy, you can restore its previous comparison setting.
 
 ### Additional upgrade prerequisites { #upgrade-additional-prerequisites }
 
@@ -256,7 +281,7 @@ An upgrade from a release that already uses Strimzi 1.3 crosses none of this.
   The setting makes that unlikely rather than impossible: nothing waits for the old operator to exit.
   If your values set `kafka.strimzi-kafka-operator.deploymentStrategy.type: Recreate`, also set `rollingUpdate: null` there, or the merged strategy is rejected.
   A single-broker cluster is unavailable while its broker is replaced, a single-controller cluster has no KRaft quorum while its controller is replaced, and OnlineFS catches up afterwards.
-- **Three new tags to mirror on an airgapped cluster**: `strimzi/operator`, `strimzi/kafka` and `strimzi/crds`, which `vendor_images.sh` lists.
+- **Three new tags to mirror on an airgapped cluster**: `strimzi/operator`, `strimzi/kafka` and `strimzi/crds`, which the [image list][private-registry-images] includes.
 - **The operator deletes pods with background propagation during a rolling update.**
   Strimzi 1.3 turns its `UseBackgroundPodDeletion` feature gate on by default, so that CNI plugins which remove a pod's network endpoints when its object is deleted, such as Cilium, no longer cut a broker off before it has shut down.
   To keep the earlier foreground deletion, set `kafka.strimzi-kafka-operator.featureGates: "-UseBackgroundPodDeletion"`.
@@ -357,6 +382,65 @@ On the upgrade to 5.3:
 - Leave the existing contents of `/var/lib/filebeat-data` in place.
   Nothing in the chart reads them, and they may belong to another Filebeat on the node.
 
+### Local storage engines on the SQL nodes { #upgrade-serving-storage-engines }
+
+From 5.3, with the RonDB the chart deploys, the SQL nodes of the `mysqlds` StatefulSet, which serve `mysql.service.consul`, refuse to create a table in a local storage engine: InnoDB, MyISAM, MEMORY, ARCHIVE, CSV, BLACKHOLE, MRG_MYISAM and FEDERATED, the list in `rondb.rondb.mysql.config.disabledStorageEngines`.
+A table in one of them lives on the one SQL node that created it: the other SQL nodes do not see it and it is not replicated.
+The DDL SQL node, where the schema migrations run, keeps the local engines, and a cluster that disables the DDL SQL node (`rondb.rondb.meta.ddlMySQLd.enabled: false`) disables no engine.
+Applications and tools that run SQL on these SQL nodes need a check before the upgrade:
+
+- **Temporary tables fail.**
+  `CREATE TEMPORARY TABLE` without an engine uses InnoDB, the default engine of temporary tables, so it fails with error 3161, `Storage engine InnoDB is disabled (Table creation is disallowed).`, even when the application never chose an engine.
+  NDB does not hold temporary tables either, so a workload that creates temporary tables has to stop doing so on these SQL nodes.
+- **A local engine named in DDL fails.**
+  `CREATE TABLE ... ENGINE=InnoDB`, or `ALTER TABLE ... ENGINE=` one of the engines above, fails with the same error.
+  A table created without an engine is an NDB table, as before.
+- **Existing local tables are not converted to NDB.**
+  The setting only refuses new ones.
+  A SQL node keeps its data directory on an `emptyDir` volume, so a local table is lost when its SQL node restarts, and the upgrade restarts every SQL node.
+
+Before the upgrade, list the local tables of every SQL node.
+The commands run SQL as the RonDB `root` user, whose password the `mysqld` container reads from its own environment, and stop with an error when they cannot list the SQL node pods, find none, or a query fails:
+
+```sh
+bash -eu > local-tables.tsv <<'EOF' && sort -k2,3 local-tables.tsv
+NAMESPACE=hopsworks
+PODS=$(kubectl get pods -n "$NAMESPACE" -l rondbService=mysqld -o name)
+if [ -z "$PODS" ]; then
+  echo "No SQL node pods in namespace $NAMESPACE" >&2
+  exit 1
+fi
+for pod in $PODS; do
+  kubectl exec "$pod" -n "$NAMESPACE" -c mysqld -- sh -c \
+    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -e "$1"' sh \
+    "SELECT @@hostname, table_schema, table_name, engine, table_rows FROM information_schema.tables
+     WHERE engine <> 'ndbcluster'
+       AND table_schema NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys', 'ndbinfo')"
+done
+EOF
+```
+
+Each line gives the SQL node pod, the database, the table, its engine and its approximate number of rows.
+Keep the tables you need before the upgrade:
+
+- **A table listed once** becomes an NDB table, with its rows, that every SQL node sees, when you convert it on its pod:
+
+    ```sh
+    kubectl exec <pod> -n hopsworks -c mysqld -- sh -c \
+      'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "$1"' sh \
+      'ALTER TABLE `<database>`.`<table>` ENGINE=ndbcluster'
+    ```
+
+- **A table listed for more than one pod** holds different rows on each, and converting one copy makes an NDB table with that copy's rows only.
+  `cut -f2,3 local-tables.tsv | sort | uniq -d` lists these tables.
+  Export every copy from its own pod, merge the rows into one NDB table, and check the merged table against the exports before the upgrade:
+
+    ```sh
+    kubectl exec <pod> -n hopsworks -c mysqld -- sh -c \
+      'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot "$1" "$2"' sh \
+      <database> <table> > <database>.<table>.<pod>.sql
+    ```
+
 ### Logstash 9 { #upgrade-logstash-9 }
 
 In 5.3, and from the 5.2.x patch release that ships it, Logstash moves from 7.17 to 9.5.
@@ -394,6 +478,51 @@ From 5.3 the default is 2048, up from 1024, because at 1 GiB the sidecar was OOM
   `hops-otlp` is an ordinary second container without probes, so the OOM kill restarts that container alone: the agent container's `restartCount` stays 0, and only the sidecar's `lastState` shows `OOMKilled`.
   While the sidecar restarts, the pod reports `Ready=False` and leaves the endpoints of its service, so the agent, healthy and still running, receives no requests.
   Looking for agent restarts finds none.
+
+### Superset 6.1 { #upgrade-superset-61 }
+
+5.3 moves Superset from 6.0.0p4 to 6.1.0.
+The `hopsworks-superset-init-db` Job runs Superset's schema migrations on the existing metadata database once, during the upgrade, and the Superset pods wait for it.
+On a cluster upgraded from a 6.0.0p4 database it ran 6 migrations in about a minute and kept every database connection and dashboard.
+
+- **Back up Superset first.**
+  Run the backup before the upgrade: `kubectl create job -n hopsworks --from=cronjob/create-superset-backup superset-backup-pre-53`.
+  The migrations have no downgrade, and the restore Job loads a dump into whatever image the release runs.
+  To go back to a 6.0 backup, restore it with the 5.2 chart, whose image matches it, then upgrade again.
+- **The Celery worker needs more memory.**
+  The worker's request and limit go from 1 GiB to 2 GiB.
+  Check that a node in the namespace has 2 GiB free for it.
+- **The MCP service runs.**
+  A new `hopsworks-superset-mcp` Deployment serves the `hops superset chart` commands over HTTPS, with a certificate from the cluster's CA and a signing key in the Secret `superset-mcp-jwt`.
+  Under ArgoCD, set `superset.mcp.jwtSecret`, or the service is not deployed; see [MCP service][superset-mcp-service].
+- **Semantic layer dashboards.**
+  With the semantic layer enabled, each Data owner and Data scientist of a project with Superset and a semantic project gets one Superset database connection, which reads the metrics of the project's semantic projects, see [Dashboards in Superset][semantic-superset-dashboards].
+  Set `hopsworks.variables.superset_semantic_enabled: "false"` to keep that off.
+
+### Semantic layer { #upgrade-semantic-layer }
+
+5.3 adds the semantic layer and installs it by default on a full platform with Trino and the nginx ingress class, see [Install or leave it out][semantic-admin-enable].
+A satellite and a release with Trino off get none of it by default.
+A release with another ingress class, such as the AWS Load Balancer Controller or the OpenShift router, gets the gateway, which serves nothing there, but not its Ingresses or the backend side; the chart's `values.aws.yaml` and `values.openshift.yaml` set `global._hopsworks.semanticLayer.enabled: false` to leave it out entirely.
+To serve the semantic layer behind such a controller, set `global._hopsworks.semanticLayer.enabled: true` and give its Ingresses that controller's settings, see [Ingress annotations][semantic-admin-ingress].
+Check the following before the upgrade, or leave the semantic layer out with `global._hopsworks.semanticLayer.enabled: false`:
+
+- **Room in `ts_1`.**
+  The query history is the table `hopsworks.semantic_query` in RonDB's disk tablespace `ts_1`, which feature groups with disk columns share, and keeps each query for 30 days at about 13,000 bytes.
+  Check the free space of `ts_1` and add a data file when the history will need it, see [Query history storage][semantic-admin-history-storage].
+- **The 5.3 library in `python-feature-pipeline`.**
+  Metric export jobs run in each project's `python-feature-pipeline` environment, and fail before they write with an older Hopsworks library there, see [Who runs an export][semantic-exports-owner].
+- **Memory for the gateway.**
+  The semantic gateway runs one replica of 4 GiB by default, see [Memory][semantic-admin-memory].
+- **Arrow Flight SQL from outside the cluster.**
+  The gateway's Flight SQL load balancer is off by default, so BI tools and other Flight SQL clients outside the cluster reach the gateway only after `semantic-gateway.externalLoadBalancer.enabled: true`, see [The Flight SQL load balancer][semantic-connect-admin-lb].
+  Until then, the connection details give the gateway's Service, which clients inside the cluster reach.
+  REST and GraphQL go through the Hopsworks ingress and need nothing.
+
+The upgrade runs a new pre-upgrade hook Job, `semantic-gateway-signing-init`.
+It creates the Secret `semantic-gateway-signing` with a random key when the Secret holds none, and leaves a key that exists alone.
+It touches only that Secret, and the gateway's pods start once it has run.
+With `semantic-gateway.signingKey.existingSecret` set it does not run, see [The signing key][semantic-connect-admin-signing-key].
 
 ### Kueue outside the Hopsworks namespace { #upgrade-kueue-external }
 
@@ -498,6 +627,61 @@ Before, it created no topics there, so every topic had to exist before ingestion
   Creating or deleting a topic or a schema, or setting a compatibility level, through a feature store shared from another project fails with `CHANGE_THROUGH_SHARED_FEATURE_STORE` (190027).
   Reading through a shared feature store is unchanged.
 
+### Deleting a tag schema in use is refused { #upgrade-tag-schema-delete }
+
+Up to 5.2, deleting a tag schema deleted every tag created from it, in every project.
+From 5.3, the delete is refused with `TAG_SCHEMA_IN_USE` (370014, HTTP 409) while a tag created from the schema is attached to any artifact, or while the schema has archived values in the [tag history][archive-tag-history].
+The message says how many tags use the schema, per kind of artifact, or how many archived values it has.
+
+- **Automation that deletes tag schemas** has to remove their tags first, with `delete_tag()`.
+  A schema with archived values cannot be deleted, because the history keeps them.
+- **Wait for the dataset tag migration before deleting a tag schema.**
+  Legacy dataset tags stored in HopsFS are moved into the database by a background migration that starts 30 minutes after Hopsworks starts, and the delete does not see tags that have not moved yet.
+  A dataset whose legacy tag names a deleted schema fails the migration and keeps its tags in HopsFS.
+  The migration has finished when the `dataset_tags_xattr_migration_done` setting is `true`.
+
+- **A deleted schema's name can stay taken.**
+  A schema deleted before 5.3 kept its archived values in the tag history, and a new schema of the same name would take them over.
+  Creating a schema under such a name is refused with `TAG_SCHEMA_NAME_HAS_HISTORY` (370015, HTTP 409), so choose another name.
+
+See [Deleting a tag schema][deleting-a-tag-schema].
+
+### The extended attributes endpoint is removed { #upgrade-xattrs-endpoint }
+
+From 5.3, `/project/{id}/xattrs/{path}` answers 404: HopsFS extended attributes can no longer be read, written or deleted through the REST API.
+Tags on datasets, feature groups, models and the other artifacts are managed through their tag APIs, as before.
+
+A dataset whose legacy tags cannot be moved into the database answers tag changes with `TAG_MIGRATION_PENDING` (370013, HTTP 409), and the Hopsworks log names the dataset and the tags that failed.
+A tag fails when its tag schema was deleted or its value no longer validates against the schema.
+Re-creating a deleted schema clears the dataset when its values validate.
+Otherwise an administrator edits the dataset's `user.tags` extended attribute as the HopsFS superuser, which the NameNode container runs as.
+The attribute holds a JSON array with one `{"key": <tag schema>, "value": <tag value as a JSON string>}` entry per tag.
+
+1. **Read the attribute**, with the dataset's HopsFS path, for example `/Projects/<project>/<dataset>`:
+
+    ```bash
+    kubectl exec -n hopsworks deploy/namenode -c namenode -- \
+      /srv/hops/hadoop/bin/hdfs dfs -getfattr -n user.tags -e text /Projects/<project>/<dataset>
+    ```
+
+    The value is the text between the outer quotes:
+
+    ```text
+    user.tags="[{"key":"pii","value":"{\"owner\":\"ann\"}"},{"key":"retired","value":"{\"a\":1}"}]"
+    ```
+
+2. **Write it back** without the tags that failed, or with their values corrected:
+
+    ```bash
+    kubectl exec -n hopsworks deploy/namenode -c namenode -- \
+      /srv/hops/hadoop/bin/hdfs dfs -setfattr -n user.tags \
+      -v '[{"key":"pii","value":"{\"owner\":\"ann\"}"}]' /Projects/<project>/<dataset>
+    ```
+
+    When no tag should be kept, remove the attribute with `-setfattr -x user.tags` instead.
+
+The dataset's tags move into the database the next time they are read, or at the hourly migration pass.
+
 ### Envoy Gateway { #upgrade-envoy-gateway }
 
 New in 5.3 and off by default: [Envoy Gateway][envoy-gateway] routes Standard-mode model deployments through the Kubernetes Gateway API, with Istio still the front door.
@@ -584,23 +768,13 @@ With the topic ID, OnlineFS reads a topic that was deleted and created again und
   A pod that starts later copies only project tables not listed yet.
 - **The project tables stay until every OnlineFS pod runs 5.3.**
   An OnlineFS pod of 5.2 reads its project's table each time Kafka gives it partitions, as during the rollout.
-  The `onlinefs-drop-legacy-offsets-<hash>-r<revision>` Job waits for the rollout of the OnlineFS Deployment to finish, then drops the listed project tables.
+  The `onlinefs-drop-legacy-offsets-<hash>-r<revision>` Job waits for the rollouts of the RonDB StatefulSets and of the OnlineFS Deployment to finish, then drops the listed project tables.
   On a cluster with `global._hopsworks.full_platform: true` it holds the Flyway lease while it drops them, as the schema migrations do.
-- **The init container connects to the DDL SQL node of the release as the `onlinefs` MySQL user, and the Job as `hopsworksroot`**: the `ddl-mysqld` Service of the release, or, when RonDB is managed externally on a release with `global._hopsworks.full_platform: true`, the consul name in `onlinefs.dependencies.mysql.ddlConsulServiceName` (`mysqlddl`).
+- **The init container and the Job connect to the DDL SQL node of the release as `hopsworksroot`**, as the schema migrations do: the `ddl-mysqld` Service of the release, or, when RonDB is managed externally on a release with `global._hopsworks.full_platform: true`, the consul name in `onlinefs.dependencies.mysql.ddlConsulServiceName` (`mysqlddl`).
   A satellite cluster (`global._hopsworks.full_platform: false`) always connects to the Service, also with an external RonDB.
   A cluster that disables the DDL SQL node (`rondb.rondb.meta.ddlMySQLd.enabled: false`) sets `onlinefs.dependencies.mysql.serviceName: mysqld`, and also `onlinefs.dependencies.mysql.ddlConsulServiceName: mysql` when it is not a satellite and RonDB is managed externally.
   `onlinefs.dependencies.mysql.url` overrides both.
-- **The chart's RonDB creates the `onlinefs` user** during the upgrade, with its password in the `onlinefs` key of the `mysql-users-secrets` Secret, and the grants below.
-  With RonDB managed externally, create it before the upgrade and add its password to the Secret, or set `onlinefs.dependencies.mysql.user: hopsworksroot`:
-
-    ```sql
-    CREATE USER 'onlinefs'@'%' IDENTIFIED BY '<password>';
-    GRANT NDB_STORED_USER ON *.* TO 'onlinefs'@'%';
-    GRANT CREATE, SELECT, INSERT, UPDATE ON onlinefs.* TO 'onlinefs'@'%';
-    GRANT SELECT ON *.* TO 'onlinefs'@'%';
-    ```
-
-- **With `onlinefs.rbac.useExistingRole`**, the role needs `get`, `list` and `watch` on `deployments`, and on a cluster with `global._hopsworks.full_platform: true` the lease rules of the chart's `onlinefs-role`, for the Job.
+- **With `onlinefs.rbac.useExistingRole`**, the role needs `get`, `list` and `watch` on `deployments` and `statefulsets`, `get` and `watch` on `statefulsets/status`, and on a cluster with `global._hopsworks.full_platform: true` the lease rules of the chart's `onlinefs-role`, for the Job.
 - **A step that fails keeps the pod from starting.**
   It reads every project table before it writes, so a step that fails while it copies leaves every project table as it is, and the next start copies them again.
   The pod stays in `Init:Error` or `Init:CrashLoopBackOff`, and the log names the database:
@@ -633,7 +807,7 @@ kubectl logs <onlinefs-pod> -c offsets-schema -n <namespace>
 | The error | What it means | What to do |
 | --- | --- | --- |
 | `Hopsworks did not answer with the OnlineFS settings within 900 s` | Hopsworks did not answer within the step's time, `onlinefs.offsetsSchemaBudgetSeconds`. Nothing was changed. | Wait until the `hopsworks-instance` pods are ready. The next start runs the step again. |
-| `Communications link failure`, `UnknownHostException` or `Access denied for user 'onlinefs'` | The step cannot reach or log in to the SQL node. Nothing was changed. | While the upgrade restarts the SQL node, or the chart's RonDB has not created the `onlinefs` user yet, this passes on its own. Otherwise check the SQL node the step connects to, as described above, the user, and the `onlinefs` key of the `mysql-users-secrets` Secret. |
+| `Communications link failure`, `UnknownHostException` or `Access denied for user 'hopsworksroot'` | The step cannot reach or log in to the SQL node. Nothing was changed. | While the upgrade restarts the SQL node, this passes on its own. Otherwise check the SQL node the step connects to, as described above, and the `hopsworksroot` key of the `mysql-users-secrets` Secret. |
 | `Got error 4009 'No data node(s) available'` | RonDB's data nodes are restarting or down, as while the upgrade restarts them. Nothing was changed. | The next start runs the step again once the data nodes are up. |
 | `onlinefs.kafka_offsets has the columns [...], OnlineFS maps [...]` | The table exists with columns OnlineFS does not map, because it was created or changed outside OnlineFS. Nothing was moved. | Do not drop it, it holds the offsets. Change its columns to the ones the message lists after `OnlineFS maps`, keeping its rows. |
 | `Failed to read a per-project kafka_offsets, it is kept as it is`, with the database | The table of that project cannot be read. A single such table stops the whole step: nothing was written, and every project table is kept. | Repair that table, from the RonDB backup if needed. A table that cannot be repaired can be dropped, as described below. |
@@ -656,8 +830,8 @@ A project table that cannot be repaired can be dropped, so that the step moves t
 
 ```sh
 NAMESPACE=hopsworks
-ROOT_PW=$(kubectl get secret mysql-users-secrets -n "$NAMESPACE" -o jsonpath='{.data.root}' | base64 -d)
-kubectl exec mysqlds-0 -n "$NAMESPACE" -c mysqld -- env MYSQL_PWD="$ROOT_PW" mysql -uroot -e \
+kubectl exec mysqlds-0 -n "$NAMESPACE" -c mysqld -- sh -c \
+  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "$1"' sh \
   'DROP TABLE `<database>`.kafka_offsets'
 ```
 
@@ -666,11 +840,30 @@ OnlineFS then has no offsets for the online topics of that project and reads the
 The move has finished when every OnlineFS pod is `Running`, the Job has completed, and no project table is left:
 
 ```sh
-kubectl exec mysqlds-0 -n "$NAMESPACE" -c mysqld -- env MYSQL_PWD="$ROOT_PW" mysql -uroot -N -e \
+kubectl exec mysqlds-0 -n "$NAMESPACE" -c mysqld -- sh -c \
+  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -e "$1"' sh \
   "SELECT table_schema FROM information_schema.tables WHERE table_name = 'kafka_offsets' AND table_schema <> 'onlinefs'"
 ```
 
 [Kafka offsets][onlinefs-offsets-admin] in `Cluster Settings` → `OnlineFS` then shows the moved offsets as the current offset of each partition.
+
+### Jupyter terminals and settings { #upgrade-53-jupyter-settings }
+
+From 5.3, on Jupyter servers that mount HopsFS, a JupyterLab terminal starts in the user's home directory in the project, `/hopsfs/Users/<username>`, instead of the project root, `/hopsfs`.
+The upgrade sets the new default of `hopsworks.variables.jupyter_shell_command`.
+If your values set `hopsworks.variables.jupyter_shell_command`, your command is kept, and terminals start where it says.
+
+JupyterLab settings, plugin choices and layout now persist in `Users/<username>/.jupyter` in each project, as described in [Customize Jupyter][jupyterlab-settings].
+This applies to Jupyter servers that mount HopsFS and run on an environment built on a 5.3 base image.
+The Helm chart mounts HopsFS unless `hopsworks.hopsfsMount.enabled` is `false`.
+With the HDFS contents manager, settings last for one server session.
+Environments built on an earlier base image keep their settings for one session, as before, until they are rebuilt.
+
+### Jupyter servers { #upgrade-53-jupyter-servers }
+
+Because of a security fix, stop the Jupyter servers that are running when you upgrade: a server keeps the settings it started with until it is stopped.
+In Jupyter kernels and terminals, the notebook root is in `JUPYTER_SERVER_ROOT`.
+A custom `hopsworks.variables.jupyter_shell_command`, or a script, that reads `JUPYTER_DATA_DIR` for it should read `JUPYTER_SERVER_ROOT` instead.
 
 ### Search index rebuild { #upgrade-53-search-reindex }
 
@@ -693,10 +886,45 @@ Before enabling, as listed under [How to enable it][llm-gateway-enable]:
   Once the feature is on, such a deployment answers `404` through the Istio ingress and is not served by the LLM Gateway; it keeps answering through the Envoy Gateway.
 - Check cert-manager, a network plugin that enforces NetworkPolicies, and the backend's grants in the release namespace.
 - On an airgapped cluster, mirror the four images.
+- If your values restate the Prometheus `scrape_configs`, keep the chart's two `gen_ai_*` relabel rules, or rendering fails while [external providers][llm-gateway-external-providers] are on.
 
 Enable with one `helm upgrade`: no predictive pod, Knative pod or `kserve-ingress-gateway` pod restarts, and the AI Gateway's Envoy pods roll once when the first route attaches.
 Data Owners can then turn the LLM Gateway off per project and per deployment, both on by default.
 Disable with one upgrade with `aiGateway.enabled: false`, as described under [Turn it off][llm-gateway-disable], which also lists what a `helm rollback` leaves behind and how to remove it.
+
+### vLLM image versions { #upgrade-vllm-image-versions }
+
+Because of a security fix, new vLLM deployments default to `vllm/vllm-openai:v0.34.0`, which is the only vLLM image version the chart advertises.
+Existing vLLM deployments keep the image version they were created with through the upgrade and later restarts.
+Move each of them to v0.34.0 by editing the deployment and selecting v0.34.0 as its image version.
+Check its vLLM configuration file first against the [vLLM v0.34.0 upgrade notes](https://github.com/vllm-project/vllm/releases/tag/v0.34.0): v0.34.0 no longer starts with `VLLM_USE_V2_MODEL_RUNNER=0`, and an unset `gpu_memory_utilization` now defaults to `1.0`.
+A cluster that pulls from a mirror needs `vllm/vllm-openai:v0.34.0` mirrored before the upgrade, or `vllm/vllm-openai-cpu:v0.34.0` when it runs vLLM on CPU, and keeps the versions its existing deployments use, see [Image tags][vllm-image-tags].
+
+New vLLM-Omni deployments default to `vllm/vllm-omni:v0.34.0`, which is the only vLLM-Omni image version the chart advertises.
+Existing vLLM-Omni deployments keep the image version they were created with through the upgrade and later restarts.
+Deployments created before the 5.0 upgrade store no image version and run the chart's default, so this upgrade moves them to v0.34.0.
+Before upgrading, list them while on 5.2, and edit each one to select `v0.32.0` as its image version, or check its vLLM configuration file against v0.34.0 as described below.
+The command runs SQL as the RonDB `root` user on the chart's `mysqlds-0` pod; with an external RonDB, run the query on one of its SQL nodes instead:
+
+```sh
+NAMESPACE=hopsworks
+kubectl exec mysqlds-0 -n "$NAMESPACE" -c mysqld -- sh -c \
+  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "$1"' sh \
+  "SELECT p.projectname, s.name FROM hopsworks.serving_depl_component c
+   JOIN hopsworks.serving_deployment d ON d.id = c.serving_depl_id
+   JOIN hopsworks.serving s ON s.id = d.serving_id
+   JOIN hopsworks.project p ON p.id = s.project_id
+   WHERE c.model_server = 2 AND c.vllm_variant = 'VLLM_OMNI' AND c.vllm_image_tag IS NULL"
+```
+
+To update an existing Omni deployment, edit it and select `v0.34.0` as its image version.
+Before updating, check custom deployment files against the [vLLM-Omni v0.34.0 release notes](https://github.com/vllm-project/vllm-omni/releases/tag/v0.34.0).
+Remove `model_runner: v1` from the vLLM configuration file.
+v0.34.0 fails at startup when any stage resolves to Model Runner V1, also through the model's upstream deploy profile, see [Stage-level runner selection](https://github.com/vllm-project/vllm-omni/blob/v0.34.0/docs/configuration/stage_configs.md#stage-level-runner-selection).
+For multi-stage pipelines, put stage-specific settings such as `max_model_len`, `enforce_eager`, `gpu_memory_utilization`, `kv_cache_memory_bytes`, and `tensor_parallel_size` under `stage_overrides` in the vLLM configuration file, keyed by stage ID, for example `stage_overrides: {"0": {"max_model_len": 2048}}`, see [CLI flags](https://github.com/vllm-project/vllm-omni/blob/v0.34.0/docs/configuration/stage_configs.md#cli-flags).
+Remove `shm_threshold_bytes` (`--shm-threshold-bytes`) from the vLLM configuration file and select a supported model for deployments using JoyAI-Image-Edit, whose first-party support was removed.
+A cluster that pulls from a mirror needs `vllm/vllm-omni:v0.34.0` mirrored before the upgrade, and keeps the versions its existing Omni deployments use, see [Image tags][vllm-image-tags].
+vLLM-Omni can now be disabled per cluster, see [Disable vLLM-Omni][vllm-disable-omni].
 
 ### Security response headers { #upgrade-security-headers }
 
@@ -707,6 +935,141 @@ If the UI calls model deployments on another host or port, or another site frame
 A page the policy breaks shows a `Content-Security-Policy` error in the browser console; set `cspMode: report-only` while [finding what it needs][security-headers-troubleshooting].
 
 Pages are no longer served from the browser's offline cache, so a page needs the cluster to be reachable.
+
+### Istio 1.31 { #upgrade-istio-131 }
+
+Istio moves from 1.30 to 1.31.
+Istio upgrades in place one minor release at a time, so upgrade to 5.3 from 5.2.5 or later, the release that moves Istio to 1.30, as described in [Istio 1.30][upgrade-istio-130].
+On a cluster still on Istio 1.29, the Istio install hook stops with an error before it changes anything; upgrade to the latest 5.2 release first.
+
+- **Time.**
+  Each wait in the Istio install hook, the install and then istiod and each gateway rolling out, is bounded by `kserve.istio.istioctl.readinessTimeout` (15 minutes), so allow at least an hour for the hook in `helm upgrade --timeout`.
+- **Model deployments.**
+  The Istio ingress gateway and the cluster-local gateway restart once.
+  Each rolls out its new pod before it stops the old one.
+- **Your own image registry.**
+  Mirror `istio/pilot` and `istio/proxyv2` at `1.31.4` before the upgrade, as [Images to mirror][private-registry-images] describes.
+- **Sidecars you injected yourself.**
+  The chart injects no Istio sidecar.
+  A workload you gave an Istio sidecar keeps its 1.30 proxy until it restarts, so restart it after the upgrade.
+- **Going back to 5.2.**
+  A `helm rollback` does not run the Istio install hook, so Istio stays on 1.31.
+  A later `helm upgrade`, or an ArgoCD sync, with 5.2.5 or a later 5.2 chart stops in that hook before it changes anything, since 5.2 does not install Istio over 1.31.
+  Do not run `helm upgrade`, or an ArgoCD sync, with a release older than 5.2.5 afterwards: its hook installs Istio 1.29 over 1.31, a downgrade Istio does not support.
+  To go back entirely, restore the backup on a new cluster, as described in [New Cluster Restore][new-cluster-restore].
+  An in-place restore does not apply here, since it runs `helm upgrade` with the release of the backup, whose Istio install hook then runs over Istio 1.31.
+
+### Statistics settings { #upgrade-statistics-defaults }
+
+5.3 adds cluster settings for statistics jobs.
+Their defaults keep the behaviour of 5.2, so a cluster that changes none of them computes and keeps statistics as before.
+
+- **Feature monitoring covers up to 32 features.**
+  `feature_monitoring_max_num_features` rises from 15 to 32, so one configuration can monitor more features, and its runs take longer.
+  Set `hopsworks.variables.feature_monitoring_max_num_features: "15"` to keep the old limit.
+- **Statistics jobs can be sized on their own.**
+  `statistics_job_driver_memory`, `statistics_job_executor_memory`, `statistics_job_executor_cores` and `statistics_job_max_executors` size statistics jobs separately from other Spark jobs, existing ones included, and are empty by default.
+  Memory and cores only raise what a job already has, so resources given to a job in the Jobs UI are kept, while the maximum executors replaces the job's.
+  `statistics_job_bytes_per_executor` scales the executors of each run with the size of the table, up to the job's maximum, and is off at its default of 0.
+- **Old statistics can be pruned.**
+  `statistics_retention_rows_per_entity` keeps the newest statistics of each feature group and feature view up to that number, and keeps all of them at its default of 0.
+- **Incremental statistics are opt-in.**
+  With `statistics_incremental_enabled`, a commit's statistics are merged into the previous ones instead of profiling the whole table again, for feature groups that do not choose for themselves.
+  `statistics_incremental_allowed` turns incremental statistics off for the whole cluster, and `statistics_incremental_full_profile_every` sets how many commits are merged before a full profile runs again (50 by default).
+- **Change them in the values file.**
+  The chart writes its variables on every upgrade, so a change made only on the admin variables page is undone by the next upgrade.
+
+!!! warning "Feature monitoring during the rollout"
+
+    The Hopsworks workers are replaced one at a time, and statistics written in the new format are incomplete when a worker still on 5.2 reads them.
+    A feature monitoring run during the rollout can therefore fail, miss a shift or report one that is not there.
+    After the upgrade, run again every feature monitoring configuration that ran during the rollout.
+
+### Storage initializer of model deployments { #upgrade-storage-initializer }
+
+The storage initializer, the init container that copies a downloading model deployment's files, now has limits of 2 cores and 2 GiB instead of 1 core and 1 GiB, because the copy was CPU-bound.
+A pod's limits count its largest init container, so a small predictor can now exceed a `limits.cpu` or `limits.memory` ResourceQuota or a LimitRange.
+Set `kserve.storageInitializer.resources` to keep the old limits.
+
+### Ray clusters { #upgrade-ray-clusters }
+
+5.3 addresses vulnerabilities in Ray clusters and moves the KubeRay operator from 1.4 to 1.7.
+
+- **KubeRay CRDs.**
+  A pre-upgrade hook applies the CRDs of the new operator, with no step before `helm upgrade`.
+  With your own image registry, mirror the new `hopsworks/kuberay-operator` tag and `hopsworks/kuberay-crds`, which the hook reads the CRDs from; the [image list][private-registry-images] includes both.
+- **Several releases on one Kubernetes cluster.**
+  Upgrade the release that runs the KubeRay operator first, because the other releases use its operator and its CRDs.
+- **`hopsworks.variables.ray_token_auth`.**
+  The default, `enabled`, needs no action during the upgrade.
+  Because of a security fix, recreate project environments whose Ray is older than 2.52 from a Ray environment of 5.3, and restart Jupyter servers that were started before the upgrade.
+  Hopsworks logs a warning that names each Ray cluster still started from such an environment or Jupyter server.
+  Once no new warnings appear, set the value to `required`.
+  `disabled` keeps the behaviour of 5.2, without the fix.
+  Set the value in your Helm values, because the next upgrade resets a change made in the cluster configuration.
+- **Ray dashboard.**
+  Its Ray Data page no longer shows figures read from Prometheus; its metric panels are unchanged.
+
+### Grafana sign-in { #upgrade-grafana-sign-in }
+
+5.3 addresses vulnerabilities in Grafana.
+While the upgrade replaces the Grafana and Hopsworks pods, Grafana dashboards opened from Hopsworks answer 401; they work again once both run the new release.
+Because of a security fix, remove any `auth.proxy` settings from the `grafana.ini` key under `grafana.grafana` in your own values.
+If your values set `grafana.grafana.extraSecretMounts`, add the chart's `assertion-key` entry to your list, since your list replaces the chart's: the Secret `grafana-assertion-key` at `/etc/grafana/assertion`, with the item `jwks.json`.
+`helm upgrade` stops with an error that names the entry until the list has it.
+
+### Knative mode is deprecated { #upgrade-knative-mode-deprecated }
+
+!!! warning "Knative mode is deprecated"
+    Hopsworks 5.4 removes Knative and Istio.
+    Prepare while on 5.3, as described in [5.3.x to 5.4.x][upgrade-53-to-54].
+
+- **New deployments run in Standard mode.**
+  The UI no longer offers Knative mode, and creating a Knative-mode deployment from the Python SDK or the REST API fails with error `240082`.
+- **Existing Knative-mode deployments keep working** until their owners [convert them to Standard mode][knative-mode-deprecated].
+  `helm upgrade` prints how many of them are running.
+- **To allow new Knative-mode deployments until 5.4**, set `hopsworks.variables.kube_knative_mode_allowed: "true"` in your values file.
+  The chart writes the value on every upgrade, so a change in the admin UI lasts only until the next one.
+
+## 5.3.x to 5.4.x { #upgrade-53-to-54 }
+
+!!! info "5.4 is not released yet"
+    This section lists what to prepare on 5.3.
+
+5.4 removes Knative and Istio: model deployments run in Standard mode only, and Envoy Gateway replaces the Istio ingress gateway.
+The 5.4 upgrade does not start while Envoy Gateway is off or a Knative-mode deployment is running.
+
+1. **Enable Envoy Gateway**, as described in [Envoy Gateway][upgrade-envoy-gateway].
+2. **Convert the running Knative-mode deployments.**
+    List them, with `<namespace>` the Hopsworks namespace:
+
+    ```bash
+    kubectl get isvc -A -l serving.hops.works/id,hopsworks-deployment=<namespace> -o json | jq -r '.items[] | select((.status.deploymentMode // .metadata.annotations["serving.kserve.io/deploymentMode"] // "Knative") | test("^(Knative|Serverless)$")) | .metadata.namespace + "/" + .metadata.name'
+    ```
+
+    Their owners [convert each one][knative-mode-deprecated], which restarts it once.
+    Stopped Knative-mode deployments can wait: the 5.4 upgrade converts them.
+3. **Check the HTTPS certificate.**
+    With `kserve.knative.https.enabled`, the Secret named in `kserve.knative.https.credentialsName` must have the type `kubernetes.io/tls`, the only type Envoy Gateway accepts:
+
+    ```bash
+    kubectl get secret -n <namespace> <credentialsName> -o jsonpath='{.type}'
+    ```
+
+4. **Keep the gateway address.**
+    Node ports stay the same, but the upgrade releases the load balancer address of the Istio ingress gateway.
+    To keep it, reserve it before the upgrade:
+
+    - With a cloud load balancer, reserve it with your provider.
+    - With MetalLB, reserve it, for example in an `IPAddressPool` with `autoAssign: false`, and request it for the Envoy Gateway Service with MetalLB's `loadBalancerIPs` annotation in `kserve.envoyGateway.service.annotations`.
+
+    Otherwise, plan to move your DNS records to the new address.
+5. **Move what points at the Istio gateway.**
+    Anything outside the chart that names `istio-ingressgateway`, such as an OpenShift Route or a DNS record, moves to the Envoy Gateway Service `kserve-ingress-gateway`.
+    On AWS with unmanaged load balancers, the target groups in `global.unmanagedLoadBalancers.istio` move to the Envoy Gateway Service; the 5.4 upgrade notes give the steps.
+6. **Check your clients.**
+    Envoy Gateway drops request headers whose names contain an underscore, see [Headers with underscores][upgrade-envoy-gateway], and a request path must name the project exactly, see [Expose the Gateway directly][envoy-gateway].
+    Hopsworks and the Python clients cache the inference endpoint until they restart.
 
 ## Changes from 5.2.2 { #upgrade-changes-from-522 }
 
@@ -772,7 +1135,7 @@ They apply to an upgrade from 5.1.x to 5.2.3 or later, and from 5.2.0, 5.2.1 or 
 
 Python apps pull their Envoy sidecar from `global._hopsworks.imageRegistry`, as `<registry>/envoyproxy/envoy:<tag>` with the tag in `hopsworks.variables.python_app_envoy_image_version` (`v1.38.0`); before, the chart did not set the backend's `python_app_envoy_image`, so clusters pulled `envoyproxy/envoy:v1.38.0` from Docker Hub.
 The default registry, `docker.hops.works`, has the image.
-A cluster whose `global._hopsworks.imageRegistry` is its own registry mirrors `envoyproxy/envoy:v1.38.0` there, at the path `envoyproxy/envoy`, before the upgrade, or its Python apps cannot start; the chart's `vendor_images.sh` does not list the image.
+A cluster whose `global._hopsworks.imageRegistry` is its own registry mirrors `envoyproxy/envoy:v1.38.0` there, at the path `envoyproxy/envoy`, before the upgrade, or its Python apps cannot start.
 The chart now writes `python_app_envoy_image` on every upgrade, replacing a value set by hand, so a cluster that pointed it at another image mirrors that image as above.
 
 ## Changes from 5.2.5 { #upgrade-changes-from-525 }
@@ -791,8 +1154,7 @@ Istio 1.30 supports Kubernetes 1.32 to 1.36, and Istio supports the 1.30 release
   The Istio ingress gateway and the cluster-local gateway restart once.
   Each rolls out its new pod before it stops the old one.
 - **Your own image registry.**
-  Mirror `istio/pilot` and `istio/proxyv2` at `1.30.8` before the upgrade.
-  The chart's `vendor_images.sh` lists both.
+  Mirror `istio/pilot` and `istio/proxyv2` at `1.30.8` before the upgrade, as [Images to mirror][private-registry-images] describes.
 - **Sidecars you injected yourself.**
   The chart injects no Istio sidecar.
   A workload you gave an Istio sidecar keeps its 1.29 proxy until it restarts, so restart it after the upgrade.
@@ -802,4 +1164,40 @@ Istio 1.30 supports Kubernetes 1.32 to 1.36, and Istio supports the 1.30 release
 - **Going back to an earlier 5.2 release.**
   A `helm rollback` does not run the Istio install hook, so Istio stays on 1.30.
   Do not run `helm upgrade`, or an ArgoCD sync, with a release older than 5.2.5 afterwards: its hook installs Istio 1.29 over 1.30, a downgrade Istio does not support.
-  To go back entirely, restore from the backup, as described in [Disaster Recovery][disaster-recovery].
+  To go back entirely, restore the backup on a new cluster, as described in [New Cluster Restore][new-cluster-restore].
+  An in-place restore does not apply here, since it runs `helm upgrade` with the release of the backup, whose Istio install hook installs Istio 1.29 over 1.30.
+
+## Changes from 5.2.6 { #upgrade-changes-from-526 }
+
+These changes ship in 5.2.6 and 5.3.0.
+They apply to an upgrade from 5.1.x to 5.2.6 or later, from an earlier 5.2 release to 5.2.6 or later, and from 5.2.5 or earlier to 5.3.
+5.1.4 and 5.0.16 carry the same changes, so they also apply to an upgrade to 5.1.4 or to 5.0.16.
+
+### Schema migrations wait for the RonDB restart { #upgrade-migrations-wait-rondb }
+
+The pods that run schema migrations, of the HopsFS namenode, the Hopsworks CA and the Hive metastore, wait until the upgrade has restarted RonDB before they migrate.
+
+- **Availability.**
+  The Hopsworks CA is unavailable from the moment the upgrade replaces its pod until the RonDB restart has finished, and so is the Hopsworks admin server when the release changes the Hopsworks schema.
+- **Time.**
+  On a cluster whose RonDB restart takes longer than an hour, raise `global._hopsworks.rondbRolloutProgressDeadlineSeconds` (3600 seconds) together with `helm upgrade --timeout`.
+  Past that deadline, Helm 4 and ArgoCD report the upgrade as failed although the rollout continues.
+- **ArgoCD.**
+  Sync the RonDB StatefulSets in the same sync and sync wave as the Deployments, because those pods wait until the sync has updated the StatefulSets.
+- **If the upgrade fails.**
+  Those pods keep waiting.
+  Fix the cause and run the upgrade again: they continue without being deleted.
+
+### RonDB disk-column volume with ArgoCD { #upgrade-rondb-disk-column-volume }
+
+A cluster that keeps RonDB's on-disk columns on a volume of their own (`rondb.rondb.resources.requests.storage.classes.diskColumns`) and is upgraded with ArgoCD states the size of that volume before the upgrade.
+The chart now sizes that volume larger for a new cluster, and ArgoCD cannot read the size of an existing one, so without the value the sync fails on the `node-group` StatefulSets, whose volume claims Kubernetes does not let change.
+Read the size of the existing volume claim:
+
+```sh
+kubectl get statefulset node-group-0 -n hopsworks \
+  -o jsonpath='{.spec.volumeClaimTemplates[?(@.metadata.name=="rondb-ndbmtd-dc")].spec.resources.requests.storage}'
+```
+
+Set `rondb.rondb.resources.requests.storage.diskColumnVolumeGiB` to that number of GiB, and keep it set in later upgrades.
+An upgrade with Helm keeps the existing size by itself.
