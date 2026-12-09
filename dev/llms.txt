@@ -89,6 +89,7 @@
 - [Gmail](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/index.md))
 - [Outlook](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/outlook/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/outlook/index.md))
 - [SharePoint](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sharepoint/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sharepoint/index.md))
+- [Confluence](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/confluence/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/confluence/index.md))
 - [SFTP](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sftp/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sftp/index.md))
 - [Google Drive](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_drive/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_drive/index.md))
 - [Usage](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/usage/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/usage/index.md))
@@ -320,6 +321,7 @@
 - [API Protocol](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/api-protocol/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/api-protocol/index.md))
 - [Loading Strategy](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/loading-strategy/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/loading-strategy/index.md))
 - [REST API](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/rest-api/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/rest-api/index.md))
+- [LLMs in Workloads](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/llm-workloads/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/llm-workloads/index.md))
 - [Troubleshooting](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/troubleshooting/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/troubleshooting/index.md))
 - [External Access](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/external-access/) ([md](https://docs.hopsworks.ai/latest/user_guides/mlops/serving/external-access/index.md))
 
@@ -342,9 +344,13 @@
 - [A2A](https://docs.hopsworks.ai/latest/user_guides/agents/a2a/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/a2a/index.md))
 - [Agent Memory](https://docs.hopsworks.ai/latest/user_guides/agents/memory/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/memory/index.md))
 - [Feedback](https://docs.hopsworks.ai/latest/user_guides/agents/feedback/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/feedback/index.md))
-- [Evaluation](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/index.md))
+
+##### Evaluation
+- [Evaluating An Agent](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/index.md))
+- [Pictures, Recordings And Files](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/multimodal/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/multimodal/index.md))
 - [Monitoring](https://docs.hopsworks.ai/latest/user_guides/agents/monitoring/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/monitoring/index.md))
 - [Failure Analysis](https://docs.hopsworks.ai/latest/user_guides/agents/failure_analysis/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/failure_analysis/index.md))
+- [Agent Data](https://docs.hopsworks.ai/latest/user_guides/agents/data/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/data/index.md))
 - [Coding Agents](https://docs.hopsworks.ai/latest/user_guides/agents/coding_agents/) ([md](https://docs.hopsworks.ai/latest/user_guides/agents/coding_agents/index.md))
 - [Migration 3.X to 4.0](https://docs.hopsworks.ai/latest/user_guides/migration/40_migration/) ([md](https://docs.hopsworks.ai/latest/user_guides/migration/40_migration/index.md))
 
@@ -386,9 +392,11 @@
 - [Private Registries and Air Gap](https://docs.hopsworks.ai/latest/setup_installation/admin/private_registry/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/private_registry/index.md))
 - [Shared Load Balancers on AWS](https://docs.hopsworks.ai/latest/setup_installation/admin/shared_load_balancers/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/shared_load_balancers/index.md))
 - [Satellite Clusters](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_clusters/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_clusters/index.md))
+- [Connecting a Project to a Satellite](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_projects/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_projects/index.md))
 - [KEDA Autoscaling](https://docs.hopsworks.ai/latest/setup_installation/admin/keda/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/keda/index.md))
 - [Envoy Gateway](https://docs.hopsworks.ai/latest/setup_installation/admin/envoy_gateway/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/envoy_gateway/index.md))
 - [LLM Gateway](https://docs.hopsworks.ai/latest/setup_installation/admin/llm_gateway/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/llm_gateway/index.md))
+- [GitHub Copilot Enterprise](https://docs.hopsworks.ai/latest/setup_installation/admin/github_copilot/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/github_copilot/index.md))
 - [Model Serving Ingress Gateway](https://docs.hopsworks.ai/latest/setup_installation/admin/model_serving_gateway/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/model_serving_gateway/index.md))
 - [Kafka Quotas](https://docs.hopsworks.ai/latest/setup_installation/admin/kafka_quotas/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/kafka_quotas/index.md))
 - [OnlineFS Configuration](https://docs.hopsworks.ai/latest/setup_installation/admin/onlinefs/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/onlinefs/index.md))
@@ -403,6 +411,8 @@
 - [Kueue outside the Hopsworks namespace](https://docs.hopsworks.ai/latest/setup_installation/admin/kueue_external/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/kueue_external/index.md))
 
 #### Monitoring
+- [Cluster overview](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/cluster-overview/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/cluster-overview/index.md))
+- [Cluster diagnostics](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/cluster-diagnostics/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/cluster-diagnostics/index.md))
 - [Services Dashboards](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/grafana/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/grafana/index.md))
 - [Export metrics](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/export-metrics/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/export-metrics/index.md))
 - [Services Logs](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/services-logs/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/services-logs/index.md))
