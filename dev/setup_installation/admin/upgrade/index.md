@@ -627,6 +627,23 @@ It creates the Secret `semantic-gateway-signing` with a random key when the Secr
 It touches only that Secret, and the gateway's pods start once it has run.
 With `semantic-gateway.signingKey.existingSecret` set it does not run, see [The signing key][semantic-connect-admin-signing-key].
 
+### Backend role: Knative revisions { #upgrade-backend-role-knative-revisions }
+
+5.3 gives the pods of an agent deployment an API key of their own, and deletes it once no pod can use it, see [Who the agent queries as][semantic-agent-tools-deployment-identity].
+To tell a Knative revision that can still start a pod from one kept only as history, the backend reads each revision, which needs `get` on `revisions` in the API group `serving.knative.dev`.
+The chart's own role has the rule and needs nothing.
+
+A release that brings its own backend role, with `hopsworks.rbac.useExistingRole` or with `hopsworks.rbac.create: false`, has to add the rule to that role before the upgrade:
+
+```yaml
+- apiGroups: ["serving.knative.dev"]
+  resources: ["revisions"]
+  verbs: ["get"]
+```
+
+Without it nothing fails, but every retained revision counts as one that can start a pod.
+The key of a deployment that stopped being an agent, with its `TRINO` scope, then stays valid until the deployment is stopped or deleted.
+
 ### Kueue outside the Hopsworks namespace { #upgrade-kueue-external }
 
 Required for a cluster that runs the Kueue bundled with Hopsworks (`global._hopsworks.kueue.enabled=true`); a cluster without Kueue needs nothing.
@@ -1057,10 +1074,28 @@ vLLM-Omni can now be disabled per cluster, see [Disable vLLM-Omni][vllm-disable-
 Hopsworks now sets [security response headers][security-headers] itself, including a Content-Security-Policy that the UI enforces.
 An upgrade needs no action.
 The policy allows what the Hopsworks UI loads from the Hopsworks origin only.
-If the UI calls model deployments on another host or port, or another site frames the UI, add that origin to `hopsworks.payara.securityHeaders.extraSources`, as described under [Model deployments on another host or port][security-headers-inference] and [Embedding Hopsworks in another site][security-headers-embedding].
+If another site frames the UI, add that site to `hopsworks.payara.securityHeaders.extraSources`, as described under [Embedding Hopsworks in another site][security-headers-embedding].
 A page the policy breaks shows a `Content-Security-Policy` error in the browser console; set `cspMode: report-only` while [finding what it needs][security-headers-troubleshooting].
 
 Pages are no longer served from the browser's offline cache, so a page needs the cluster to be reachable.
+
+### Deployments called through Hopsworks { #upgrade-deployments-through-hopsworks }
+
+The UI now calls model and agent deployments through Hopsworks instead of the inference gateway, so a UI on HTTPS works with a gateway on HTTP.
+An agent deployed in Knative mode with an agent hostname takes up its new hostname route at its next start or update: restart such agents after the upgrade.
+Hopsworks reaches the gateway on its in-cluster HTTP listener, `kserve.knative.http.enabled`, which is on by default; with it off, **Run test**, the OpenAPI card, the A2A section and the agent chat report that the gateway is not available.
+
+A deployment can take as long as its cold start timeout, at most an hour, to send its first byte, and a stream can stay quiet for minutes, so these calls need a longer timeout than the 60 seconds an ingress usually waits.
+
+- **ingress-nginx.**
+  With `hopsworks.ingress.ingressClassName: nginx` the chart adds a second Ingress, `hopsworks-inference-proxy`, for the paths under `/hopsworks-api/api/project/<id>/inference/serving/<name>/proxy`, with read and send timeouts of 3660 seconds (`hopsworks.ingress.inferenceProxy.timeoutSeconds`).
+  An ingress-nginx class with another name gets it with `hopsworks.ingress.inferenceProxy.controller: nginx`.
+  It uses regular expression paths, which ingress-nginx then applies to every Ingress for the Hopsworks host: a path you added on that host in your own Ingress is read as a case-insensitive regular expression prefix.
+- **The OpenShift router.**
+  `values.openshift.yaml` sets `hopsworks.ingress.inferenceProxy.controller: openshift`: the chart's second Ingress gives the router's 3660 second timeout to every path under `/hopsworks-api/api/project`, since the router has no regular expression paths.
+- **Another ingress controller or a proxy in front of Hopsworks.**
+  The chart adds no Ingress for these paths.
+  Allow 3660 seconds between two reads on them, for example the load balancer's idle timeout on AWS, or a slow or quiet deployment is cut off at your controller's limit.
 
 ### Istio 1.31 { #upgrade-istio-131 }
 

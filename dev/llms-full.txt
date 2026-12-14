@@ -16779,6 +16779,16 @@ news_fg.find_neighbors(model.encode(news_description), k=3)
 news_fg.find_neighbors(model.encode(news_description), k=3, filter=news_fg.newstype == "sports")
 ```
 
+With the Python client of Hopsworks 5.3 or later, `==`, `!=`, `isin` and `like` on a string feature compare the feature's whole value.
+`==`, `!=` and `isin` match the value exactly, including its case.
+`like` matches a part of the value, in the same case, in which `*` stands for any characters and `?` for any one character.
+A filter cannot compare a string feature with `None`.
+A string feature that the index holds only as words is compared by its words instead: `==` matches every row whose value holds the filter's words next to each other in that order, in any case.
+That is the case for a string feature that a feature group was created with before Hopsworks 5.3; a string feature appended to a feature group later usually has its whole value in the index already, and needs nothing.
+Writing the rows into a new version of the feature group, created with Hopsworks 5.3 or later, makes such a feature compare whole values.
+A value longer than 256 characters is not kept whole, in a new version either, and is always compared by its words.
+A filter whose `isin` lists hold more than 256 values in all compares those rows by single words for its longest lists, and the search warns when it does.
+
 To analyze feature values at specific points in time, you can utilize time travel functionality:
 
 ```aidl
@@ -33935,6 +33945,7 @@ Source: https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/ag
 The Hopsworks MCP server gives an agent tools to discover the metrics and saved queries of a project's semantic projects, query them, compile their definitions, and build Superset dashboards of them.
 The discovery and query tools have the names of the semantic layer tools of the dbt MCP server.
 `list_exports` lists the feature groups that saved queries keep filled, which an agent can then read like any feature group.
+An agent you deploy on Hopsworks gets the discovery and query tools from the agent SDK instead, with no MCP server to run, see [In an agent deployment][semantic-agent-tools-deployment].
 
 ## Run the MCP server { #semantic-agent-tools-server }
 
@@ -33977,6 +33988,73 @@ A metric that needs `metric_time`, such as a cumulative metric with a window, ne
 `validate_semantic_project` checks the definitions as they are in HopsFS, as a compile would, and stores nothing: the build that answers queries stays the one it was.
 `compile_semantic_project` makes them a build: files that have not changed return their existing build.
 In `FOLLOW` mode the resulting `VALID` build answers queries at once, which undoes a promote of an older build; in `PINNED` mode only promoted builds are served, see [Serving modes][semantic-overview-serving-modes].
+
+## In an agent deployment { #semantic-agent-tools-deployment }
+
+An [agent deployment][how-to-run-an-agent-deployment] answers metric questions with `semantic_tools`, which returns the read-only tools in the tool type of the agent's framework:
+
+```python
+from hopsworks_agents.protocol import semantic_tools
+
+agent = create_react_agent(llm, [*my_tools, *semantic_tools("langgraph", "sales")])
+```
+
+| Argument | Value |
+| --- | --- |
+| `framework` | `langgraph`, `llamaindex`, `openai_agents`, `claude_agents`, or `plain` for Python functions. `plain` is the default. |
+| `semantic_project` | The semantic project the tools answer from. With it, the tools take no `semantic_project` argument, so the model neither sees nor chooses the name. Without it, every tool takes the name and `list_semantic_projects` is added. |
+| `include` | The names of the tools to return; all of them by default. |
+
+The tools are `list_metrics`, `list_saved_queries`, `get_dimensions`, `get_entities`, `get_dimension_values`, `query_metrics`, `query_saved_query` and `get_metrics_compiled_sql`, with the arguments and the CSV answers of the [table above][semantic-agent-tools-list].
+The tools that compile definitions, read the query history, list exports or create dashboards are not among them.
+
+A tool never raises into the agent's loop.
+When the semantic layer is off, the semantic project has no valid build, the query is refused or the agent is not allowed, the tool's answer is a sentence saying so, which the model can act on.
+
+After the rows of an answer, a blank line and then lines that start with `Note:` say what to know about them:
+
+- The result reached the [row cap][semantic-query-limits], so there may be more rows than these. A result that exactly fills the cap is reported the same way, so this is not proof that rows are missing.
+- An older build answered, because the newest definitions have not compiled.
+- The answer was cut at 50,000 characters, so rows are missing.
+
+An agent that parses an answer as CSV itself splits the notes off first:
+
+```python
+from hopsworks_agents.protocol.semantic import split_notes
+
+rows, notes = split_notes(answer)
+```
+
+A row is never a blank line, so a value that itself starts with `Note:` stays a row.
+
+### Who the agent queries as { #semantic-agent-tools-deployment-identity }
+
+The agent queries as the member who last started or updated the deployment, on that member's Trino user, see [Who a query runs as][semantic-overview-identity].
+Every person who talks to the agent gets answers computed with that member's access, whatever their own.
+An update, a rollback or a Git sync by another member starts the new pods with that member's key, so from then on the agent queries as them.
+Deploy and update an agent only as a member who may read only what every one of its callers may see, and bind it to a semantic project scoped to that.
+
+The pods of an agent deployment get an API key of their own for this, with the `TRINO` scope.
+The key of a model deployment or a Python endpoint does not have the scope, and a deployment's key is never given it:
+
+- A deployment updated into an agent gets the agent's key for its new pods. The pods it replaces keep the key they had, also when the update is rejected.
+- A deployment updated out of an agent gets a key without the scope for its new pods, and the agent's key is deleted once the rollout is complete: when its last pod is gone and no revision that can still start a pod uses it. Revisions kept only as history do not keep it.
+- An agent that was running before the upgrade that added the tools gets its key the next time it is started or updated.
+
+### In a trace { #semantic-agent-tools-deployment-trace }
+
+With [tracing][how-to-run-an-agent-deployment] on, every query a tool runs is a span of its own, `semantic_layer.query`, under the span of the turn or of the tool call.
+It tells you where a number in an answer came from:
+
+| Attribute | Value |
+| --- | --- |
+| `hopsworks.semantic.project` | The semantic project. |
+| `hopsworks.semantic.sql` | The SQL the query compiled to. |
+| `hopsworks.semantic.build_id` | The build that answered. |
+| `hopsworks.semantic.stale` | Whether an older build answered. |
+| `hopsworks.semantic.truncated` | Whether the result reached the row cap, so there may be more rows. A result that exactly fills the cap is `true` as well, so `true` is not proof that rows are missing. |
+| `hopsworks.semantic.cache` | The outcome of the [result cache][semantic-result-cache]. |
+| `hopsworks.semantic.served_from` | The [export][semantic-exports-serving] the rows were read from, when they were not computed. |
 
 ## Coding agents { #semantic-agent-tools-skill }
 
@@ -41510,6 +41588,19 @@ Run `hops job list` in the agent container to check authenticated access without
     - <code class="doc-symbol doc-symbol-docs"></code> [Claude Agent SDK for Python](https://github.com/anthropics/claude-agent-sdk-python)
 
     <a class="hops-api-cta" href="../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+### Answer from governed metrics
+
+An agent answers questions about business numbers from the project's [semantic layer][semantic-layer-guides] with `semantic_tools`, instead of writing SQL over tables it has to guess the meaning of:
+
+```python
+from hopsworks_agents.protocol import semantic_tools
+
+agent = create_react_agent(llm, [*my_tools, *semantic_tools("langgraph", "sales")])
+```
+
+The tools list the metrics of a semantic project, the dimensions they can be grouped by, and query them.
+Queries run as the member who last started or updated the deployment, for every person who talks to the agent, see [In an agent deployment][semantic-agent-tools-deployment].
 
 ### Deploy from a Git repository
 
@@ -49294,26 +49385,12 @@ A host makes the protocol HTTPS unless `scheme` says otherwise, so a host reache
 `inferenceGateway.host` is a DNS name or an IPv4 address, without a scheme, a port or a path.
 It must not be one label under the agent domain (`global._hopsworks.agents.hostnames.domain`), where it would be read as an agent's hostname: the chart refuses such a value.
 
-!!! warning "A gateway on HTTP behind a UI on HTTPS"
+!!! note "The UI reaches deployments through Hopsworks"
 
-    A browser does not let a page served over HTTPS call an HTTP address.
-    When Hopsworks is opened over HTTPS and the gateway is reached over HTTP, the parts of the UI that call a deployment directly cannot reach it.
-    The chat panel says so; the deployment pages and their code snippets only show the `http://` URL.
-    Serve the gateway over HTTPS, at the gateway or in front of it.
-
-!!! note "The UI is allowed to call the address it is given"
-
-    The UI calls a deployment from the browser, and its Content-Security-Policy lets a page call only the origins it lists.
-    The backend adds the origin of the address it advertises to the policy's `connect-src` by itself, within a minute of finding it, so there is nothing to configure for the inference gateway.
-    An address the backend does not advertise, such as a second gateway reached under another name, is added with `hopsworks.payara.securityHeaders.extraSources.connect-src`.
-    A page that was open before the address changed keeps the policy it was loaded with: reload it.
-
-    The gateway's origin is shared by the deployments of every project, so allowing it lets the UI call code a project deploys, not only the platform's API.
-    Set `hopsworks.payara.securityHeaders.platformOrigins: false` to keep `connect-src` to the UI's own origin and the sources you list; see [Security headers][security-headers-inference].
-
-    A browser matches a `connect-src` source against a domain name.
-    A gateway advertised at an IP address, which is the default when it has no DNS name, is allowed by Chrome; the specification does not promise it, and other browsers may refuse it.
-    Give the gateway a DNS name (`inferenceGateway.host`) where the chat panel must work in every browser.
+    The Hopsworks UI calls a deployment through Hopsworks, which reaches the gateway inside the cluster, so **Run test**, the OpenAPI card, the A2A section and the agent chat work whatever address and protocol the gateway is given to clients, including HTTP behind a UI on HTTPS.
+    Hopsworks reaches the gateway on its in-cluster HTTP listener, which is on by default (`kserve.knative.http.enabled`); with it off, these parts of the UI report that the gateway is not available.
+    The address set here is the one given to clients outside Hopsworks, such as the code snippets on a deployment's page.
+    Those clients send their API key to it, so serve the gateway over HTTPS, at the gateway or in front of it, wherever they reach it over a network you do not trust.
 
 A release installed by a chart that predates the ConfigMap is answered as before: HTTPS on 443 at the host in `kube_knative_lb_domain` when it is set, else the Istio ingress gateway's HTTP port.
 
@@ -49703,13 +49780,8 @@ A `helm upgrade` that only changes these values needs no restart: once Kubernete
 
 ## Model deployments on another host or port { #security-headers-inference }
 
-The UI calls model and agent deployments from the browser, for example from the agent chat, at the inference gateway.
-The gateway is usually on another host or port than the Hopsworks UI, and a page may call only the origins its `connect-src` lists.
-
-The address Hopsworks advertises for the gateway needs nothing: the backend adds its origin to `connect-src` by itself, within a minute of finding it, and follows it when it changes.
-See [the address clients are given][model-serving-gateway-address] for what that address is.
-
-`extraSources.connect-src` is for an address the backend does not advertise, such as a second gateway reached under another name:
+The UI calls model and agent deployments through Hopsworks, on its own origin, so `connect-src` needs no entry for the inference gateway.
+`extraSources.connect-src` is for any other origin the UI must call from the browser:
 
 ```yaml
 hopsworks:
@@ -49720,17 +49792,8 @@ hopsworks:
           - https://serving.example.com:32443
 ```
 
-The gateway's origin is shared by the deployments of every project, so allowing it lets the UI call code a project deploys as well as the platform's API.
-To keep `connect-src` to the UI's own origin and the sources you list, turn the automatic entry off:
-
-```yaml
-hopsworks:
-  payara:
-    securityHeaders:
-      platformOrigins: false
-```
-
-The agent chat then works only for a gateway listed in `extraSources.connect-src`, or served on the UI's own origin.
+`platformOrigins` (default `true`) lets the backend add the platform's own endpoints that are not on the UI's origin to `connect-src` by itself; no component adds one today.
+Set it to `false` to keep `connect-src` to the UI's own origin and the sources listed in `extraSources.connect-src`.
 
 ## Embedding Hopsworks in another site { #security-headers-embedding }
 
@@ -58309,6 +58372,23 @@ It creates the Secret `semantic-gateway-signing` with a random key when the Secr
 It touches only that Secret, and the gateway's pods start once it has run.
 With `semantic-gateway.signingKey.existingSecret` set it does not run, see [The signing key][semantic-connect-admin-signing-key].
 
+### Backend role: Knative revisions { #upgrade-backend-role-knative-revisions }
+
+5.3 gives the pods of an agent deployment an API key of their own, and deletes it once no pod can use it, see [Who the agent queries as][semantic-agent-tools-deployment-identity].
+To tell a Knative revision that can still start a pod from one kept only as history, the backend reads each revision, which needs `get` on `revisions` in the API group `serving.knative.dev`.
+The chart's own role has the rule and needs nothing.
+
+A release that brings its own backend role, with `hopsworks.rbac.useExistingRole` or with `hopsworks.rbac.create: false`, has to add the rule to that role before the upgrade:
+
+```yaml
+- apiGroups: ["serving.knative.dev"]
+  resources: ["revisions"]
+  verbs: ["get"]
+```
+
+Without it nothing fails, but every retained revision counts as one that can start a pod.
+The key of a deployment that stopped being an agent, with its `TRINO` scope, then stays valid until the deployment is stopped or deleted.
+
 ### Kueue outside the Hopsworks namespace { #upgrade-kueue-external }
 
 Required for a cluster that runs the Kueue bundled with Hopsworks (`global._hopsworks.kueue.enabled=true`); a cluster without Kueue needs nothing.
@@ -58739,10 +58819,28 @@ vLLM-Omni can now be disabled per cluster, see [Disable vLLM-Omni][vllm-disable-
 Hopsworks now sets [security response headers][security-headers] itself, including a Content-Security-Policy that the UI enforces.
 An upgrade needs no action.
 The policy allows what the Hopsworks UI loads from the Hopsworks origin only.
-If the UI calls model deployments on another host or port, or another site frames the UI, add that origin to `hopsworks.payara.securityHeaders.extraSources`, as described under [Model deployments on another host or port][security-headers-inference] and [Embedding Hopsworks in another site][security-headers-embedding].
+If another site frames the UI, add that site to `hopsworks.payara.securityHeaders.extraSources`, as described under [Embedding Hopsworks in another site][security-headers-embedding].
 A page the policy breaks shows a `Content-Security-Policy` error in the browser console; set `cspMode: report-only` while [finding what it needs][security-headers-troubleshooting].
 
 Pages are no longer served from the browser's offline cache, so a page needs the cluster to be reachable.
+
+### Deployments called through Hopsworks { #upgrade-deployments-through-hopsworks }
+
+The UI now calls model and agent deployments through Hopsworks instead of the inference gateway, so a UI on HTTPS works with a gateway on HTTP.
+An agent deployed in Knative mode with an agent hostname takes up its new hostname route at its next start or update: restart such agents after the upgrade.
+Hopsworks reaches the gateway on its in-cluster HTTP listener, `kserve.knative.http.enabled`, which is on by default; with it off, **Run test**, the OpenAPI card, the A2A section and the agent chat report that the gateway is not available.
+
+A deployment can take as long as its cold start timeout, at most an hour, to send its first byte, and a stream can stay quiet for minutes, so these calls need a longer timeout than the 60 seconds an ingress usually waits.
+
+- **ingress-nginx.**
+  With `hopsworks.ingress.ingressClassName: nginx` the chart adds a second Ingress, `hopsworks-inference-proxy`, for the paths under `/hopsworks-api/api/project/<id>/inference/serving/<name>/proxy`, with read and send timeouts of 3660 seconds (`hopsworks.ingress.inferenceProxy.timeoutSeconds`).
+  An ingress-nginx class with another name gets it with `hopsworks.ingress.inferenceProxy.controller: nginx`.
+  It uses regular expression paths, which ingress-nginx then applies to every Ingress for the Hopsworks host: a path you added on that host in your own Ingress is read as a case-insensitive regular expression prefix.
+- **The OpenShift router.**
+  `values.openshift.yaml` sets `hopsworks.ingress.inferenceProxy.controller: openshift`: the chart's second Ingress gives the router's 3660 second timeout to every path under `/hopsworks-api/api/project`, since the router has no regular expression paths.
+- **Another ingress controller or a proxy in front of Hopsworks.**
+  The chart adds no Ingress for these paths.
+  Allow 3660 seconds between two reads on them, for example the load balancer's idle timeout on AWS, or a slow or quiet deployment is cut off at your controller's limit.
 
 ### Istio 1.31 { #upgrade-istio-131 }
 
