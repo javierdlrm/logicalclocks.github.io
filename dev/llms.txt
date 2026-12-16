@@ -86,6 +86,7 @@
 - [Unity Catalog](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/unity_catalog/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/unity_catalog/index.md))
 - [SAP HANA](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sap_hana/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sap_hana/index.md))
 - [Hopsworks](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/hopsworks/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/hopsworks/index.md))
+- [Google Sheets](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_sheets/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_sheets/index.md))
 - [Gmail](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/index.md))
 - [Outlook](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/outlook/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/outlook/index.md))
 - [SharePoint](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sharepoint/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sharepoint/index.md))
@@ -179,6 +180,7 @@
 #### Projects
 - [Create Project](https://docs.hopsworks.ai/latest/user_guides/projects/project/create_project/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/create_project/index.md))
 - [Manage Members](https://docs.hopsworks.ai/latest/user_guides/projects/project/manage_members/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/manage_members/index.md))
+- [Project Costs](https://docs.hopsworks.ai/latest/user_guides/projects/project/costs/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/costs/index.md))
 - [Search](https://docs.hopsworks.ai/latest/user_guides/projects/search/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/search/index.md))
 - [Dataset Sharing](https://docs.hopsworks.ai/latest/user_guides/projects/datasets/sharing/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/datasets/sharing/index.md))
 
@@ -468,6 +470,7 @@
 
 #### Monitoring
 - [Services Dashboards](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/grafana/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/grafana/index.md))
+- [Costs](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/costs/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/costs/index.md))
 - [Export Metrics](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/export-metrics/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/export-metrics/index.md))
 - [Services Logs](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/services-logs/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/services-logs/index.md))
 - [Service Log Labels](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/services-logs-labels/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/services-logs-labels/index.md))
@@ -480,6 +483,7 @@
 - [Service Operations](https://docs.hopsworks.ai/latest/setup_installation/admin/operationLogs/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/operationLogs/index.md))
 - [Search Index](https://docs.hopsworks.ai/latest/setup_installation/admin/search_index/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/search_index/index.md))
 - [HopsFS DataNode Drain](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_datanode_drain/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_datanode_drain/index.md))
+- [RonDB Disk Storage](https://docs.hopsworks.ai/latest/setup_installation/admin/rondb_disk_storage/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/rondb_disk_storage/index.md))
 
 #### HA and DR
 - [High Availability and Disaster Recovery](https://docs.hopsworks.ai/latest/setup_installation/admin/ha-dr/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/ha-dr/index.md))

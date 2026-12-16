@@ -2105,7 +2105,14 @@ The Factory builds in the Terminal, so it also needs the Terminal enabled: the H
 `ml-streaming` builds a real-time system whose batch features are dbt models run in Trino on a schedule and whose streaming features are a Spark Structured Streaming job; it also asks how often the dbt models run and the streaming window in minutes.
 Its `debitcard-example` generates a year of synthetic debit card authorisations, 1,000,000 by default, streams more on the same cards, and scores each card's last hour against its spending baseline with an Isolation Forest deployment and a JavaScript fraud console.
 The help desk agent answers from documents you upload to `Resources/helpdesk-docs` (PDF, text, Markdown, Word or OpenDocument), which a job cuts into passages and embeds with a sentence-transformers model downloaded into the Model Registry, and from the customer's recent events; it is a LangGraph agent deployment with a JavaScript chat app.
-For an agentic system, `hops factory run ml-agent` asks for an OpenAI-compatible LLM endpoint, model and API key (read without echo), unless your account already has them, and saves them as your account environment variables `LLM_URL`, `LLM_MODEL` and `LLM_API_KEY`, which the agent reads.
+For an agentic system, `hops factory run ml-agent` asks which model of the project's [LLM gateway][llm-gateway] the agent calls: the project's default model, or one of the models that serve the chat API.
+The **Factory** page offers these models in one list and starts on the project's default model, the project's own or the cluster's.
+When the project has no default it starts on the first model configured for the project, and when none is configured it links to the project's LLM Gateway settings, where a Data owner configures one.
+An answers file that leaves a model out picks the same model the page starts on.
+The agent deployment is created with that model and calls the gateway with its own credentials, so no API key is asked for or saved.
+The other factories that use an LLM pick it the same way: `ontology` its LLMs, `ml-rag` the model that answers, generates the evaluation questions and judges the answers, `analytics-semantic` its chat app's model, and `ml-finetune` its judge.
+A job, app or deployment the build creates is given the pick and calls the gateway with its own credentials; one given none follows the project default model.
+A Terminal that was running before Hopsworks was upgraded still has the earlier `hops` CLI, which ignores the model picked and asks for an LLM endpoint and API key instead: restart the Terminal before you start one of these factories.
 The answers are written to `<slug>/system.yaml` in the current directory, and what they leave out, such as where the code goes, is asked next.
 
 A new data source is created with `hops datasource create`, and its password or key is read without echo and passed to it in an environment variable, so it never appears on the command line or in `system.yaml`.
@@ -2113,6 +2120,7 @@ A new data source is created with `hops datasource create`, and its password or 
 `hops factory run` then starts Claude Code with `/hops-build <slug>`, which completes the specification and builds the feature, training and inference pipelines.
 Each system's directory holds an `AGENTS.md` saying the system is built from `system.yaml`; `hops factory run` and the **Factory** page start Claude Code in that directory, so it reads it, checks what a change to `system.yaml` means for the pipelines and the assets they create, and finds what a changed component affects downstream with `hops fg lineage`, `hops fv lineage`, `hops td lineage`, `hops model lineage` and `hops deployment lineage`.
 Inside tmux, as in the Hopsworks terminal, it opens a new tmux window named after the system, so several systems can be built at once.
+In the Hopsworks terminal, whose session ends at its expiry with everything that runs in it, a build that starts with less than four hours of the session left extends it to four hours; `hops session extend` adds more time for a longer build.
 Pass `--no-launch` to record the system only.
 `hops factory run <factory> <slug>`, or `hops factory run <factory>` inside the system's directory, resumes a system: its `system.yaml` records the factory, the factory version and every answer, so it needs no answers file.
 
@@ -2141,7 +2149,7 @@ Each ML system form asks for the system's name, which is also its directory's an
 Every form starts with **Create new GitHub repo**, checked; unchecked, it asks for the URL of an existing GitHub, GitLab, Bitbucket or other Git repository, which the build pushes to with git alone.
 Checked, **Create** tells the build that you confirm the creation of the system's new private repository under your GitHub account, `hops-<name>` or the next free name above, so Claude Code does not stop to ask for that confirmation.
 Sections with defaults show a one-line summary of their answers, with **Edit** to change them.
-For an agentic system the LLM's endpoint, model and key are saved as your account environment variables, `LLM_URL`, `LLM_MODEL` and `LLM_API_KEY`.
+For an agentic system the answers name the model of the project's LLM gateway the agent calls; no API key is saved.
 For a batch or real-time system, **Monitoring** (collapsed) sets whether every prediction logs the features it used (on by default) and, in your own words, what to monitor and alert on, such as drift in a feature against the training data or a failed job.
 The build turns them into feature logging on the feature view, feature monitoring checks and alerts, and sends a failure alert for every job the system owns to the project's alert receiver.
 For a real-time system, **Prediction latency tracing** (collapsed, off by default) creates the deployment with tracing: the share of requests recorded as traces, from 0.01% to 100% (10% by default), and the days tracing stays on (7 by default).
@@ -2174,11 +2182,13 @@ A Hopsworks administrator can turn the chat off with `hopsworks.factory_chat_ena
 A system whose directory is deleted shows as unavailable, and leaves the list 24 hours later.
 Registering a directory needs write access to it, and refreshing a registered system needs its owner or a Data owner, so a member cannot claim another member's system.
 A system records the factory version and the digest of the definition it was built from, and keeps them when it is refreshed.
-**Delete** asks what to delete: the system's entry in the list only, that and every asset the system created (its app, deployments, jobs, models, feature view and training data, the feature groups it writes, the data sources it created and its cloned environments; feature groups it only reads are kept), or those and its GitHub repository, which is deleted only when the build created it for this system alone. The assets are deleted in the terminal, downstream first, and the entry last, so a delete that fails part way leaves the system in the list to be deleted again. Deleting the assets also deletes the code directory; deleting the entry only keeps it.
+**Delete** asks what to delete: the system's entry in the list only, that and every asset the system created (its app, deployments, jobs, models, feature view and training data, the feature groups it writes, the data sources it created, its Superset dashboards with the charts and datasets only they use, a factory it published that no system is built with, and its cloned environments; feature groups it only reads are kept), or those and its GitHub repository, which is deleted only when the build created it for this system alone.
+The assets are deleted in the terminal, downstream first, and the entry last, so a delete that fails part way leaves the system in the list to be deleted again.
+Deleting the assets also deletes the code directory; deleting the entry only keeps it.
 Deleting the assets or the repository needs a Data owner, since only a Data owner can delete apps, deployments and jobs; other members can delete the entry only.
 An asset another system in the project also names is kept, and so is an asset whose name does not contain the system's name unless its description names the system: a system made from an example starts from the example's `system.yaml`, and its delete must not remove the example's app or tables.
 The delete lists each asset it kept and why.
-**Delete** closes the system's Terminal tab, which stops its Claude Code, and the tab of its form's chat; while the assets are deleted, a notice shows that the delete is in progress.
+**Delete** closes the system's Terminal tab, which stops its Claude Code, and the tab of its form's chat; while the assets are deleted, the system's page and its row in the list show **deleting** with a spinner, also after you leave the page, and a notice says when it is done.
 
 ```bash
 hops factory list                                   # the factories and how many systems each built
@@ -2205,12 +2215,16 @@ A project without feature groups has nothing to build from: ingest raw data as b
 **Blueprints** in the same menu lists example layers. **Synthetic clickstream (bronze)** builds a bronze layer of generated web shop data with `hops factory run analytics-bronze --preset clickstream-example`, which copies the generator into `clickstream-bronze/` and starts Claude Code on `/hops-bronze clickstream-bronze`.
 It writes four offline Delta feature groups tagged `layer: bronze`: `clickstream_customers`, `clickstream_products`, `clickstream_orders` and `clickstream_clicks`.
 A backfill job writes the 30 days up to the last midnight: 10,000 customers, 1,000 products, 20,000 orders and 1,000,000 clicks.
-An hourly job writes 10,000 clicks an hour, and a daily job writes the day's new customers, products and orders and its changes: profile updates, price changes, discontinued products and order status changes.
+An hourly job writes each hour's clicks at the history's rate, about 1,400 an hour and more in the evening than at night, and a daily job writes the day's new customers, products and orders and its changes: profile updates, price changes, discontinued products and order status changes.
+The jobs also keep three fact tables, tagged `layer: gold`, with one row per key: `clickstream_fct_sessions`, `clickstream_fct_product_activity` and `clickstream_fct_order_lines`.
+The build registers a semantic project of metrics on them, named after the layer: traffic (sessions, clicks, session duration), the conversion funnel (the sessions that reached a product view, a cart, a checkout and a purchase, and their rates), interest in products, and sales (revenue, orders, buyers, average order value, cancellation and return rates, trailing 7-day revenue and week-over-week growth), sliced by device, referrer, country, category, brand, product and customer segment.
+Their totals are checked against SQL over the bronze tables, and a Superset dashboard charts them: sessions, conversion rate, revenue and average order value, traffic and revenue per day, the funnel by device, conversion by referrer, revenue by category and by customer country, and the top products.
+The layer's page links the semantic project and the dashboard, and deleting the layer deletes both.
 The data is raw on purpose, for a silver layer to cleanse: about 0.001% of clicks arrive twice under a new `ingest_id`, and an order's lines are a JSON array in its `items` column.
 The page asks for the bronze tables to build from (only those tagged bronze are shown while any are), the silver tasks (deduplicate, cast types, standardize values, handle nulls, validate with a rejects table, protect personal data, conform entities, surrogate keys, referential checks), additional tasks in your own words, the engine, the refresh cadence and the lifecycle.
 The engine is dbt on Trino unless an additional task needs code SQL does not express well, when PySpark is suggested.
 Each bronze table has its own refresh, hourly, daily or weekly; a silver table refreshes as often as its most frequently updated source, and the layer gets one job per refresh, each with its own schedule and freshness target.
-It also asks how the tables behave, with defaults: history (`latest`, one row per key, or `full`, every version by time), deletes in bronze (`ignore` or `propagate`), bronze schema changes (`fail`, or `evolve` by adding new columns), a late-data lookback re-read before each window (none, a day or a week), the share of rejected rows above which a run fails, with an alert when one fails, and a freshness target.
+It also asks how the tables behave, with defaults: history (`full`, every version by time, or `latest`, one row per key), deletes in bronze (`ignore` or `propagate`), bronze schema changes (`fail`, or `evolve` by adding new columns), a late-data lookback re-read before each window (one refresh, none, a day or a week), the share of rejected rows above which a run fails, with an alert when one fails, and a freshness target.
 **Create** runs `hops factory run analytics-silver --answers` in a Terminal tab named after the layer, which records its specification in `<name>/system.yaml` and starts Claude Code on `/hops-silver <name>`.
 
 The build profiles the bronze tables, designs the silver tables, writes and tests the code, backfills the whole bronze history once, schedules the job and tags the silver feature groups `layer: silver`, and verifies one window.
@@ -2364,7 +2378,8 @@ A project can hold several ontology systems, and each one builds:
 | Part | Name |
 | --- | --- |
 | Python environment | `python-agent-pipeline` when its image ships the ontology app at the commit the build pins; otherwise `ontology-<commit>`, a clone of it with the app installed, where `<commit>` is the first 8 characters of that commit |
-| App: the HTTP API, the web UI and the chat | `<name>`, a custom app in that environment |
+| App: the HTTP API, the web UI and the chat's answers | `<name>`, a custom app in that environment |
+| Chat agent: an agent deployment that serves the chat, with its chat app | `<name without hyphens>agent`, in that environment, and `<agent>_chat`, whose page is in `Resources/chat-apps/<agent>_chat` ([The chat's conversation][the-chats-conversation]) |
 | The ontology: a relate graph store, with the generations of it that the store keeps | `checkpoint-<id>` directories in `relate/graph/`, in the system's directory |
 | The ontology's vectors: a relate store derived from the graph, which the chat and the search read | `checkpoint-<id>` directories in `relate/vectors/`, in the system's directory |
 | The project's copy of the ontology, which every member reads | a `checkpoint-<generation>-v<version>-<id>` directory in `Resources/ontology/<name>/graph/` |
@@ -2399,16 +2414,12 @@ The vectors store holds the text each object was embedded as, the columns' sampl
 - **A Trino catalog per data source**: the build uses the project's catalog created from the data source, or creates one, which needs a Data owner.
   On a cluster with dynamic catalogs a new catalog answers within about a minute; on one with static catalogs it is loaded only at Trino's next restart ([When the catalog goes live][when-the-catalog-goes-live]), and the build stops until then.
 - **Models, LLMs on the LLM gateway and the embedding model on CPU by default**: the system uses an LLM, for SQL generation and compilation, a fast LLM, for descriptions, personal data detection, foreign key suggestions, follow-up questions and charts, and an embedding model.
-  By default both LLMs are models on the project's [LLM gateway][llm-gateway], one OpenAI-compatible endpoint per project, where a cluster administrator registers external providers, such as OpenAI, with their keys and grants their models to projects, and the embedding model runs on CPU in the app and its jobs.
-  A model there is named `<provider>/<model>` after the provider's name as the administrator registered it, such as `openai/gpt-5.4` for the LLM and `openai/gpt-5.4-mini` for the fast LLM, the form's defaults, and `openai/text-embedding-3-small` with the **Embedding dimension** 1024 for an embedding model on the gateway, or is a vLLM deployment of the project, named by the deployment.
-  The app and the jobs call the gateway with their own Hopsworks credentials, so no API key is set in the project or the app.
-  The build checks the gateway first, and the app and the jobs refuse to start without it: when the gateway is not available, is switched off for the project, or does not serve a model, ask a cluster administrator to register the provider under **Cluster settings > LLM Providers** and grant its models to the project, and a Data owner to switch the LLM gateway on in the project's settings, under **LLM gateway**.
+  By default both LLMs are models on the project's [LLM gateway][llm-gateway], one OpenAI-compatible endpoint per project, where a cluster administrator registers external providers, such as OpenAI, with their keys and grants their models to projects, and a Data owner may register providers for the project, and the embedding model runs on CPU in the app and its jobs.
+  The form picks each LLM from the project's models: the project's default model (the form's default), a provider's model named `<provider>/<model>` after the provider's name as it was registered, such as `openai/gpt-5.4` for the LLM and `openai/gpt-5.4-mini` for the fast LLM, or a vLLM deployment of the project.
+  An embedding model on the gateway is named the same way, such as `openai/text-embedding-3-small` with the **Embedding dimension** 1024.
+  The app and the jobs call the gateway with their own Hopsworks credentials, so no API key is set in the project, the app or your account.
+  The build checks the gateway first, and the app and the jobs refuse to start without it: when the gateway is not available, is switched off for the project, or does not serve a model, ask a cluster administrator to register the provider under **Cluster settings > LLM Providers** and grant its models to the project, or a Data owner to register a provider for the project, and a Data owner to switch the LLM gateway on, or set the project's default model, in the project's settings, under **LLM gateway**.
   The gateway routes a request by its model name, so an embedding model is registered like a chat model, with the chat capability.
-- **External models**: a model set to external is an OpenAI-compatible endpoint of your own, set in the form's **Your own endpoints** section.
-  Their URLs, model names and keys are saved as your [account environment variables][account-level-environment-variables], never in `system.yaml`: `LLM_URL`, `LLM_MODEL` and `LLM_API_KEY` for the LLM; `LLM_FAST_URL`, `LLM_FAST_MODEL` and `LLM_FAST_API_KEY` for the fast LLM, each of which falls back to the LLM's when unset and the LLM is external too; and `EMBEDDING_URL`, `EMBEDDING_MODEL` and `EMBEDDING_API_KEY` for the embedding model.
-  With OpenAI, `LLM_URL` and `EMBEDDING_URL` are `https://api.openai.com/v1`, `LLM_MODEL` is `gpt-5.4`, `LLM_FAST_MODEL` is `gpt-5.4-mini`, `EMBEDDING_MODEL` is `text-embedding-3-small` with the **Embedding dimension** 1024, and `LLM_API_KEY` and `EMBEDDING_API_KEY` are your OpenAI API key.
-  `LLM_API_KEY` is sent only to `LLM_URL`, so a fast LLM on another endpoint needs `LLM_FAST_URL` and `LLM_FAST_API_KEY`.
-  An LLM endpoint that takes no key still needs its key variable, set to any value.
   Hopsworks sets a member's account variables in every job and app that member starts, and a scheduled run starts as its job's creator.
   The embeddings endpoint must return vectors of the dimension chosen in the form.
 - **A GPU, for local models**: a site that keeps its data in the cluster sets the models to local, and the LLM, which serves both LLM roles, and the embedding model run as two vLLM deployments that share one GPU, each requesting one `nvidia.com/gpu`.
@@ -2424,7 +2435,10 @@ The vectors store holds the text each object was embedded as, the columns' sampl
   Either way its vectors have the model's size whatever the form's **Embedding dimension**.
 - **A cluster without internet access, for models the project runs itself**: each such model, the embedding model on CPU among them, must already be in the project's Model Registry, as [Models from the Model Registry][ontology-models-from-the-model-registry] says.
   In an [air-gapped install][private-registry] the LLM gateway, the default for both LLMs, serves models hosted in Hopsworks, an embedding model among them.
-- **`hopsable_proxy_enabled`, for the CLI and MCP**: `hops ontology` and the MCP tools reach the app with a proxy token, which Hopsworks mints only when the cluster variable `hopsable_proxy_enabled` is `true` (`hopsworks.variables.hopsable_proxy_enabled` in the Helm values, `false` by default); otherwise it refuses the token with error code `120012`.
+- **`hopsable_proxy_enabled`, for a client with an API key**: `hops ontology` and the MCP tools reach the app with a proxy token.
+  In a Terminal, Hopsworks mints it for the member's session with no cluster setting.
+  For a client that logs in with an API key, it mints the token only when the cluster variable `hopsable_proxy_enabled` is `true` (`hopsworks.variables.hopsable_proxy_enabled` in the Helm values, `false` by default); otherwise it refuses the token with error code `120012`.
+  The build, the app and its chat need none of it: on such a cluster the build reads the graph from the project's copy, as `hops ontology checkpoint` then does, and asks its verification questions through the chat agent.
   The app's pages in Hopsworks do not need it.
 - **Your home folder**: build the system in your home folder, which no other member can read: keep the form's **Location** on **My home folder**, or run `hops factory run ontology` in it from the CLI.
   The graph store and the vectors store in the system's directory hold the columns' sample values, which a shared folder, such as one in `Resources`, shows to every member who can read it.
@@ -2491,17 +2505,16 @@ As with the e5 models, entity resolution never joins two spellings on the simila
 - **Sources**: **Data sources**, one entry per data source, with **Data source name**, **Tables**, a comma-separated list of table names or empty for every table the data source lists, **Leave out**, comma-separated names or patterns such as `tmp_*` that every table leaves out, and **Database**, only when the data source lists several databases; **Feature groups**, picked each at a version; **Every feature group of the project**, instead of the picked ones; and **Leave out feature groups**, comma-separated names or patterns that every feature group leaves out.
 - **Documents**, collapsed: **Documents**, the files and directories of the project to index for search, each with what it is, a glossary, a guide or processes, both, or other ([Choose the documents][choose-the-documents]); **Scan PDF pages without text**, off by default; and **Language of the documents**, such as `sv` or `en`.
 - **Semantic project**, collapsed: **Semantic project**, a new one, named `<name_>` or as you type it, or one of the project's own dbt semantic projects ([The semantic project of an ontology][the-semantic-project-of-an-ontology]); **Builds served**, **Each valid build** (the default, the semantic layer's `FOLLOW` mode) or **Only a build a Data owner promotes** (`PINNED`), for a new project only; and **Describe new mounts with Platform Intelligence**, on by default, which samples up to 50 rows per new table before personal-data detection, for the project's default LLM, which Platform Intelligence calls, to write the feature descriptions ([Sources of an ontology][sources-of-an-ontology]).
-- **Models**, collapsed: **LLM, for SQL generation and compilation**, a model on the project's LLM gateway (the default), an OpenAI-compatible endpoint of your own, or Nemotron 3.5 Lightning 30B (FP8) served in the project with vLLM, and **LLM on the LLM gateway**, `openai/gpt-5.4` by default; **Fast LLM, for descriptions, personal data detection, follow-up questions and charts**, the same choices with the same vLLM deployment as a local LLM, and **Fast LLM on the LLM gateway**, `openai/gpt-5.4-mini` by default; **Vision model, for scanned pages**, empty for the LLM itself; **Embedding model**, a sentence-transformers model on CPU in the app and its jobs (the default), the same model on a Python deployment of the project, a model on the LLM gateway, an OpenAI-compatible endpoint of your own, or Nemotron 3.5 Embed 1B served in the project with vLLM, and **Embedding model on the LLM gateway**, `openai/text-embedding-3-small` by default; **Embedding model on CPU**, `intfloat/multilingual-e5-base` (the default), `intfloat/multilingual-e5-small`, or a sentence-transformers model already in the project's Model Registry, with **Embedding model in the Model Registry**, **Its version in the Model Registry**, **Its query prefix** and **Its passage prefix**; **Embedding dimension**, 1024 (the default) or 2048, the local model's only size; and the **Hugging Face token**.
-- **Your own endpoints, only for models set to external**, collapsed: the endpoints, model names and keys of the external models.
+- **Models**, collapsed: **LLM, for SQL generation and compilation**, a model on the project's LLM gateway (the default) or Nemotron 3.5 Lightning 30B (FP8) served in the project with vLLM, and **LLM on the LLM gateway**, picked from the project's models, the project's default model by default; **Fast LLM, for descriptions, personal data detection, follow-up questions and charts**, the same choices with the same vLLM deployment as a local LLM, and **Fast LLM on the LLM gateway**, picked the same way; **Vision model, for scanned pages**, empty for the LLM itself; **Embedding model**, a sentence-transformers model on CPU in the app and its jobs (the default), the same model on a Python deployment of the project, a model on the LLM gateway, or Nemotron 3.5 Embed 1B served in the project with vLLM, and **Embedding model on the LLM gateway**, `openai/text-embedding-3-small` by default; **Embedding model on CPU**, `intfloat/multilingual-e5-base` (the default), `intfloat/multilingual-e5-small`, or a sentence-transformers model already in the project's Model Registry, with **Embedding model in the Model Registry**, **Its version in the Model Registry**, **Its query prefix** and **Its passage prefix**; **Embedding dimension**, 1024 (the default) or 2048, the local model's only size; and the **Hugging Face token**.
 - **Schedule**, collapsed: when ingest and compile run, **Every day** (the default, at 02:00 and 03:00 UTC), **Every week** (Mondays at the same times) or **Only when started by hand or from the app**; and **Detect personal data**, off by default, which tags the columns that hold personal data and leaves their sample values out of the catalog and the embeddings.
 
 The build runs these phases, and records what each one checked and made in the system's `system.yaml`:
 
 | Phase | What the build does |
 | --- | --- |
-| Check the sources and write ontology.yaml | Checks that the semantic layer and Trino are on, that every data source exists, has SHARED credentials, a type Trino reads and a catalog or a builder who may create one, that every picked feature group exists, that `Resources` is editable by members when you are a Data scientist, that every file and directory of **Documents** exists and is one the documents job may read, that an existing semantic project chosen is a dbt project no other system writes, that the LLM gateway serves the project each model set to it, and that the account variables of each external model are set, estimates from the documents' sizes how long their first run takes, then writes `ontology.yaml` |
-| Python environment with the ontology app | Uses `python-agent-pipeline` when its image ships the ontology app at the pinned commit; otherwise clones it and installs the app into the clone, or reuses the clone another ontology system made |
-| Models from the Model Registry, and their deployments | Takes the embedding model on CPU from the Model Registry, or imports it from Hugging Face at a pinned revision, and checks with a job that the system's environment loads it and how many dimensions it returns, deploying nothing; on a Python deployment, also clones `python-agent-pipeline` and deploys the model with its predictor; takes or imports each local model and deploys it with vLLM; reuses what another ontology system made; stops when a model is neither in the Model Registry nor downloadable; skipped when no model is local and the embedding model is on the LLM gateway or external |
+| Check the sources and write ontology.yaml | Checks that the semantic layer and Trino are on, that every data source exists, has SHARED credentials, a type Trino reads and a catalog or a builder who may create one, that every picked feature group exists, that `Resources` is editable by members when you are a Data scientist, that every file and directory of **Documents** exists and is one the documents job may read, that an existing semantic project chosen is a dbt project no other system writes, and that the LLM gateway serves the project each model set to it, estimates from the documents' sizes how long their first run takes, then writes `ontology.yaml` |
+| Python environment with the ontology app | Uses `python-agent-pipeline` when its image ships the ontology app of its release line; otherwise clones it and installs the app into the clone from GitHub, which needs internet access, or reuses the clone another ontology system made |
+| Models from the Model Registry, and their deployments | Takes the embedding model on CPU from the Model Registry, or imports it from Hugging Face at a pinned revision, and checks with a job that the system's environment loads it and how many dimensions it returns, deploying nothing; on a Python deployment, also clones `python-agent-pipeline` and deploys the model with its predictor; takes or imports each local model and deploys it with vLLM; reuses what another ontology system made; stops when a model is neither in the Model Registry nor downloadable; skipped when no model is local and the embedding model is on the LLM gateway |
 | Ontology app | Creates the app; for a UI language other than English, creates `<name>-translate` and runs it, which translates the app's own text with the system's LLM; then starts the app, which creates its tables |
 | Jobs, catalogs, keys and mounts, and ingest | Creates the day time spine when the project has none, creates the five jobs, schedules ingest and compile, and runs ingest, whose first stage finds or creates each data source's catalog, reads the tables' keys and mounts the tables |
 | Read the documents into passages | Waits for the compile run that ingest started, creates and schedules `<name>-documents`, and runs it: it reads the documents, extracts what they state, and starts compile when that changed a term or a description; checks that its run report names no failed file and no refused scan; skipped without documents |
@@ -2657,7 +2670,7 @@ Embedding the passages is most of a first run's time, at these rates:
 | --- | --- | --- | --- |
 | On CPU in the job, the default, on its 2 cores | 1.5 | 11 minutes | 2 hours |
 | On a Python deployment of the project, per instance | 1.5 | 11 minutes | 2 hours |
-| On the LLM gateway, or an endpoint of your own | 100 | 10 seconds | 2 minutes |
+| On the LLM gateway | 100 | 10 seconds | 2 minutes |
 
 The build estimates the passages from the files' sizes, a passage per 720 bytes of text, per 24 KB of PDF and per 150 KB of PowerPoint, and says how long the first run takes; the job reports its own estimate, from the passages it split, beside the time it took.
 For a large set of documents choose, before the build, **Embedding model** on a Python deployment, which adds instances, up to four, or a model on the LLM gateway: the first run creates `<name_>_passages` with the embedding model's dimension.
@@ -2790,6 +2803,7 @@ A Data owner also has **Add files for indexing** and **Index now** at the top of
 - **Index now**, which starts the documents job, to read what is available now rather than at its next run.
 - **Remove** on an entry, after a confirmation: the next documents run takes out the passages of its files and the statements they made that nobody decided, unless another entry covers them, and keeps, marked `source_lost`, each statement a member certified, rejected or edited.
 - **Remove** on files: in **Files**, in **Entries** and in the Exploration page's **Indexed files**, each indexed file has a checkbox, and a bar above the list counts the files chosen and offers **Remove** ([Remove documents][remove-documents]).
+- **Delete files**, for the system's owner when a Data owner, in the same bar: it deletes the chosen files from the project, with what was extracted from them when you choose so ([Delete indexed files][delete-indexed-files]).
 
 A system built without documents has no documents job: the first **Add and read now** or **Index now** creates `<name>-documents` with the ingest job's environment, resources and arguments, schedules it half an hour after ingest when ingest is scheduled, across midnight too for a daily or weekly ingest, and records it in `system.yaml`.
 The app lists, reads and makes entries of, and the documents job reads, a project path only when it is written as the project's datasets name it: relative to the project, with no empty, `.` or `..` part, no first part `Projects`, and no `:`, `%`, backslash or control character.
@@ -2834,6 +2848,41 @@ A run that has already read them for the last time has a new run started at once
 When the job cannot be started, the message says why, and the job's next run takes the files out.
 A removal that leaves no `documents` entry, such as of the file whose own entry is the last one, takes the file out all the same.
 Until then the files show **Leaves at the next run**, and when the run ends they leave the lists, and the counts of **Data > Documents** and of the Exploration page follow.
+
+#### Delete indexed files
+
+**Remove** keeps the file in the project.
+The system's owner, the member the system's app and jobs run as, can instead delete indexed files from the project with **Delete files**, beside **Remove** in the same bar, when a Data owner of the project.
+Other members do not see it, the other Data owners included, since the documents job deletes the files with the owner's access to them; an owner who is a Data scientist does not see it either.
+A deleted file cannot be restored.
+
+**Delete files** asks what goes with the files, and nothing does unless you tick it:
+
+- **Their passages in the search index**: the passages leave the passages feature group and the search, with the files' rows and page counts.
+- **What they state in the ontology**: the statements leave the ontology as for a removed file, so a statement another document also states stays, and a certified statement stays certified, marked `source_lost`.
+
+What you leave unticked stays in the system and is still found and cited, without a file to open.
+The dialog counts what would go with a dry run at each change, as **Remove** does, and deletes at most 200 files at a time.
+A file the app may not read, such as one in another member's home, stays checked with the reason under the list.
+
+Confirming starts the documents job, whose run deletes the files and what you ticked.
+An entry of a deleted file itself leaves `ontology.yaml`; an entry of its directory stays as it is, so a file you put at the same path later is read as any other file and replaces what was kept of the deleted one.
+Until the run the files show **File deleted at the next run**.
+After it, a file with nothing kept leaves the lists, and a file with something kept shows **File deleted**, with what stays of it in its details; it has no link to the file browser, cannot be scanned or read as another kind, and **Remove** does not take it.
+To delete what stays of it, check it and use **Delete files** again with more ticked.
+When the run cannot delete a file, it reports the file as failed and the next run tries again.
+
+From a terminal, as the system's owner, who has to be a Data owner:
+
+```bash
+hops ontology documents delete sales-ontology wwi_returns_notice.pdf --dry-run       # what would go, and nothing deleted
+hops ontology documents delete sales-ontology wwi_returns_notice.pdf                 # the file alone; passages and statements stay
+hops ontology documents delete sales-ontology wwi_returns_notice.pdf --passages      # with its passages
+hops ontology documents delete sales-ontology wwi_codes.xlsx wwi_handbook.md --all --yes   # with everything extracted from them, without the question
+```
+
+`--statements` takes what the documents state and keeps their passages, and `--all` is both options.
+Without `--yes` the command says what goes and asks before it deletes.
 A file that could not be removed stays checked, with the reason under the list.
 No later documents run reads a removed file.
 Adding it again with **Add files for indexing**, the file or a directory that holds it, takes out the patterns that its entries list under `removed` for it, and the next run reads it again.
@@ -2882,17 +2931,43 @@ The commands show the app's refusal as it comes, such as a scan of a document wi
 #### Change the ontology in words
 
 On the right of the **Taxonomy** and **Processes** views of the **Exploration** page, Data owners and Data scientists have the **Commands** panel, about 380 pixels wide, where you change what the view shows by typing a command.
-The arrow in its header collapses it to a narrow **Commands** handle on the right edge, which opens it again, and the browser remembers whether it was open.
+The **Terms** page, with a term open too, and the **Analysis** page have the same panel, for what they list.
+The arrow in its header collapses it to a narrow **Commands** handle on the right edge, which opens it again, and the browser remembers whether it was open, for the four at once.
 Other members see neither the panel nor the handle.
-Data owners and Data scientists see both views even before the first `IS_A`, `PART_OF` or process exists: in the **Taxonomy** view a command can add the first link, and in the **Processes** view the panel answers that there is no process yet, without asking the LLM.
+Data owners and Data scientists see both views even before the first `IS_A`, `PART_OF` or process exists: in the **Taxonomy** view a command can add the first link, and in the **Processes** view the first process.
 
 A command can:
 
-- **Taxonomy**: add or remove an `IS_A` or `PART_OF` link between two terms, such as "Backorder is a kind of Order line" or "Pick wave is part of Order"; certify or reject a term or a link; and "certify all" or "reject all", which act on the undecided ones the view shows, the first 200 when there are more.
-- **Processes**: rename a role; change a process's name or a step's text; certify or reject a process, a step, a role or a business rule, or all of them in a process or in the view; add a step at a position, remove a step or move it; link or unlink two steps; and add, change or remove a business rule of a process, such as "rename the role Picker to Order picker", "add step 2 to Picking: Check the stock" or "certify all in Picking".
+- **Taxonomy**: add a term, with its definition when you give one, rename it, change its definition or remove it, such as "add the term Tote: a box the picker fills"; add or remove an `IS_A` or `PART_OF` link between two terms, such as "Backorder is a kind of Order line" or "Pick wave is part of Order"; certify or reject a term or a link; and "certify all" or "reject all", which act on the undecided ones the view shows, the first 200 when there are more.
+  A term added in the panel is certified, and the view shows it once a link ties it to another term; the **Terms** page lists it at once.
+  A term that stands for a table cannot be removed, since compile makes it again.
+- **Processes**: add a process, rename it or remove it; rename or remove a role or a system; say which role performs a step and which system it uses, or that it no longer does, such as "step 2 of Picking uses the Scanner"; change a step's text; certify or reject a process, a step, a role or a business rule, or all of them in a process or in the view; add a step at a position, with the role that performs it and the system it uses, remove a step or move it; link or unlink two steps; and add, change or remove a business rule of a process, such as "rename the role Picker to Order picker", "the Packer performs step 2 of Picking", "add step 2 to Picking: Check the stock", "remove the process Picking" or "certify all in Picking".
+  A role or a system that none has the name of yet is added with the step, and the preview says so.
+  One the ontology holds already is tied to the step as it stands, which does not certify it, and a rejected one has to be certified before a step can name it.
+  A command can hold several changes, so one command can correct a process: rewrite a step, remove another and add a third.
+  A term, process, step, role, system or rule that a document states is rejected when you remove it, so that reading the document again does not bring it back, and a rejected process takes its steps out of every view; what a person added is deleted, a process with its steps.
+  A process added in the panel belongs to no document: the view shows it as **Added in Commands**, and it takes steps and roles but no business rule, since a rule belongs to a document.
+- **Terms**: certify or reject a term, such as "certify Backorder"; "certify all", which certifies every term the page lists that is not certified yet, and "reject all", which rejects every term a document made that nobody decided, each for the glossary or for the terms from data alone when the command says so, such as "certify all in the glossary"; and add a term, rename it, change its definition or remove it, as in the **Taxonomy** view.
+  A term that stands for a table can be certified, and can be neither rejected nor removed.
+  A term the command adds, renames, defines or removes is found under its new text by the search and the chat once the edit is served.
+- **Analysis**: certify or reject a suggested question by its name, or by a part of it that fits one question only, such as "reject Pick waves by week"; and "certify all" or "reject all", which decide the questions nobody decided.
+  A decision made in the panel does what the page's **Certify** and **Reject** do: it starts the compile job's publication to the semantic project, a certified question becomes an example the chat retrieves, and a rejected one is never suggested again.
+  Commands on this page are for the members who may decide a suggested question.
+
+A command can also ask what the ontology holds, and then changes nothing: how many items of a type there are, which ones, or which lack a definition, a source or a role, such as "how many processes are missing a role?" or "which steps have no role?".
+The LLM names the question, and the answer is read from the whole ontology by the queries the chat answers such questions with ([Questions about the ontology's structure][questions-about-the-ontologys-structure]): the count, then up to 50 names.
+A step lacks a role when no role performs it, and a process when one of its steps does.
+On the **Terms** and **Analysis** pages a command can also ask to have one item explained, such as "explain Backorder to me" or "what is Late orders by month?".
+The answer says, for a term, which list it is in and its review, its definition, its other names and what it is related to one step away, the first 15 relationships; for a suggested question, its state, its description, what it asks and what its query reads: the metrics, what they are grouped by, the conditions, the order and the row limit.
+The LLM only names the item, and the app writes the explanation from the ontology.
+On the **Analysis** page a command can ask how many suggested questions there are, or which, in all or in one state, such as "which questions are certified?" or "how many are waiting?".
+The panel answers no other kind of question; ask those in the chat.
 
 The system's LLM turns a command into a preview of its changes, from the command, the view, and the names, ids and states of what the view shows, and writes nothing.
+It also reads your last 10 commands in the view, each with its answer, the changes its preview showed and whether they were applied, so a command can build on an earlier one, such as "the same for step 2" or "certify the first one".
+They are the thread the panel shows, which the app keeps for you per view; no separate agent holds a memory, and clearing the thread makes the next command start afresh.
 The names in its answer are matched to the ontology's objects in code; a name that matches nothing, or several objects, is answered in the panel with the candidates.
+A command the view does not take is answered with what it does take.
 **Apply** writes the preview in one edit of the ontology, once; the panel then says what was done and what was skipped, and why.
 **Cancel** drops the preview without changing anything, and it cannot be applied after.
 While the LLM reads a command, **Send** turns into **Stop**, which stops it: no preview is kept, and the thread keeps the command as **Cancelled**, stopped while it was read.
@@ -2908,16 +2983,17 @@ The panel shows your commands in the view as a thread, newest at the bottom, wit
 While the thread is empty, it offers example commands, and selecting one puts it in the input.
 The app keeps the thread for each member, system and view, so it is the same after a reload or in another browser, and no other member sees it.
 It keeps your newest 200 commands of a view and drops the older ones.
-Each entry records the command, the panel's answer, the summary and count of each change its preview showed, and what became of it:
+The two pages each have a thread of their own, as the two views do.
+Each entry records the command, the panel's answer, the summary and count of each change its preview showed, with the whole of a new name or text where the summary cuts it short, and what became of it:
 
 - **Proposed**: the preview waits for **Apply** or **Cancel**, and so does a preview whose **Apply** failed.
 - **Applying**: **Apply** is writing the preview; the entry turns **Applied**, or **Proposed** again when the write fails.
 - **Applied**: with the generation of the ontology the apply wrote, and what was done and skipped; an apply that changed nothing names no generation.
 - **Unknown**: the app stopped, or could not record the outcome, after it started writing the preview and before it knew whether the write was accepted, and the ontology's history does not hold that write.
-  Look at the **Taxonomy** or **Processes** view for the change before you ask again, since asking again for a change already written would make it twice.
+  Look at the view or the page for the change before you ask again, since asking again for a change already written would make it twice.
 - **Cancelled**: **Cancel** dropped the preview, or **Stop** stopped the command while it was read.
 - **Refused**: the command planned no change, such as one the view cannot make or a name that matched nothing or several objects, or **Apply** refused it, with the reason.
-- **Stale**: something the preview read changed before **Apply**, which wrote nothing.
+- **Stale**: something the preview read changed before **Apply**, which wrote nothing; a definition another member edited since counts.
 - **Expired**: the app no longer held the preview, 15 minutes after it was made or after a restart, and nothing was changed; ask again to see what the command would do now.
 
 **Clear**, after a confirmation, deletes your thread of the view and drops its previews not yet applied.
@@ -2992,7 +3068,7 @@ The Hopsworks app proxy signs the caller's name into every request, and the app 
 
 | Project role | In the app | `hops ontology` and the MCP tools | The ontology graph, with Cypher |
 | --- | --- | --- | --- |
-| Data owner | Everything: chat, the dashboard and drafted metrics, edits to the catalog and the ontology, saved analyses, what documents state with its quotes, certifying and rejecting it, adding files for indexing, **Analytics** and **Settings** | Yes | The project's copy, also in **Settings > Cypher** |
+| Data owner | Everything: chat, the dashboard and drafted metrics, edits to the catalog and the ontology, saved analyses, what documents state with its quotes, certifying and rejecting it, adding files for indexing, **History** and **Settings** | Yes | The project's copy, also in **Settings > Cypher** |
 | Data scientist | Chat, the dashboard and drafted metrics, edits to the catalog and the ontology, saved analyses, and what documents state with its quotes, certifying and rejecting it | Yes | The project's copy, not in the app |
 | Observer, Feature store restricted | The catalog, the terms, tags and saved analyses, read-only and without sample values, and what documents state without its quotes; no chat and no dashboard | No | The project's copy, not in the app |
 | Not a member | Refused | No | No |
@@ -3050,7 +3126,7 @@ Its pages:
   A Data owner checks files there to remove them ([Remove documents][remove-documents]).
   The section is open at first, and the browser remembers whether you collapsed it.
 - **Data**: two tabs, **Catalog**, the catalog of the feature store, its sources, the feature groups and their features, and **Documents**, what the system indexes for search ([Index documents from the app][index-documents-from-the-app]).
-- **Analytics**, for Data owners: the questions asked in the last 30 days, and who asked them.
+- **History**, for Data owners: the questions asked in the last 30 days, and who asked them.
 - **Settings**, for Data owners: **Sources**, **Tags**, **Rules**, **PII Settings**, **Semantic Input**, **Semantic Compilation**, **Agent Settings** and **Cypher**; the system's owner also has **Settings** with **Cypher**, whatever their project role, and other members do not see it.
 
 The **Terms** and **Analysis** pages open on a compact list, one row an item, with a checkbox on each row for a Data owner or Data scientist, a checkbox in the header for every row loaded, and a bar that acts on the selection, at most 200 at a time.
@@ -3074,7 +3150,19 @@ On the **Analysis** page a row shows the question's name, which opens its semant
 A message counts the questions certified or rejected and says whether the publication started; a question that could not be decided stays selected, with the reason under it.
 
 **Sources** lists the sources the ontology read: each data source, or `feature_groups` for the picked feature groups, with the feature store it is filed under, its number of tables and the `ontology.yaml` entry that selected it.
-Sources are set in `ontology.yaml` and taken in by the next ingest.
+Each row says whether the source is ingested or waits for an ingest, and **Run ingest** starts the ingest job without waiting for its schedule.
+A Data owner changes the sources there:
+
+- **Add source** adds the tables of a data source, every table or the ones you choose, of one database when the data source lists several, with names or patterns to leave out when you take every table; or feature groups of the project, all of them or the ones you pick.
+  The data source's name is typed, and its databases, tables and the feature groups are listed for you to choose from.
+- On a row, the action that changes its tables replaces the source's tables and what it leaves out.
+  A table the source selects no longer leaves the catalog with its columns, their descriptions, tags and entity columns; the terms compiled for it stay in the ontology, and its feature group stays in Hopsworks.
+- **Remove source** on a row, after a confirmation that says what goes, removes the source: its tables and columns, the terms only its tables stand for, and the feature groups a data source over the project's online database stood for.
+  Nothing is deleted in Hopsworks.
+  The system's only source cannot be removed: add another one first.
+
+Each change is checked against Hopsworks with the rules of the ingest job's sources stage, such as a table the data source does not list or a feature group the feature store does not have, then written to the system's `ontology.yaml`, and the ingest job is started; the answer says when no run was started because one was under way.
+Editing `sources` in `ontology.yaml` by hand does the same at the next ingest.
 
 **Semantic Compilation** has **Enable Semantic Compilation**: the compile job compiles only while it is on, and switching it on starts a compile run.
 A new system starts with it on, from `semantic_compilation: true` in its `ontology.yaml`; the `pii_detection` and `distinct_value_probing` answers set **PII Settings** and **Semantic Input** the same way, and a later change in **Settings** stays.
@@ -3133,7 +3221,7 @@ A question for the steps of a process the graph holds is answered from the graph
 | `neighbours` | What an item is related to, 1 or 2 steps away, through every relationship or one | "What is a frog run related to?" |
 | `process` | A process's steps in order, with the roles that perform each and the systems it uses, and the business rules stated in the same documents | "What are the steps of the returns process?" |
 | `path` | How two items are related: through a table two terms share, else the shortest path of at most 4 steps | "How is a customer related to a city?" |
-| `gaps` | The items of a type with no definition, no source, or whose source was lost | "Which terms have no definition?" |
+| `gaps` | The items of a type with no definition, no source, or whose source was lost; the steps no role performs, and the processes with such a step | "Which terms have no definition?", "How many processes are missing a role?" |
 
 The types are Term, Acronym, Process, Step, Role, System, BusinessRule, Table, Column, Metric, Document, Database, Schema and Tag.
 A term reaches a table as the **Terms** page relates them: the table represents the term, or one of its columns has an attribute of the term or refers to it.
@@ -3158,6 +3246,13 @@ A later question can draw those rows again or ask about them, as for a query's r
 Only a count has a number to draw: asked for as a chart, in the question or later, a count is drawn with a bar per type, and the rows of the other queries are shown as a table again, with a sentence that says there is nothing to chart.
 
 #### The chat's conversation
+
+The **Chat** page is the chat of the system's agent, an [agent deployment][share-an-agent-through-a-chat-app] the build creates beside the app.
+The agent keeps each member's conversations, listed beside the chat, so a conversation left and opened again continues where it stopped.
+It runs no model of its own: for each question it asks the app, which plans and answers it, and shows the app's steps as they are taken.
+Under a reply, **Good response** records the thumbs up at once and **Bad response** opens a form for what was wrong and the answer it should have given; both are recorded with the turn's trace, which a Data owner or Data scientist reads on the agent's page under **Deployments**.
+A question a new conversation offers, one of the questions the ontology suggested, is answered by its saved query without a plan, and is a turn of the conversation like any other, so the next question can change it or ask about its result.
+While the agent's chat app is not serving, the **Chat** page is the app's own chat, which answers the same way and records no trace or feedback.
 
 A question is planned with its conversation's last turns: each earlier question, its answer, its semantic query and the rows it showed, up to five turns, eight rows a turn and 8,000 characters, the oldest left out first.
 So a follow-up such as "by month", "only 2025", "top 5 instead" or "and for Georgia?" changes the earlier query rather than starting a new one, and a new question that names no earlier turn does not inherit its filters.
@@ -3187,7 +3282,7 @@ hops ontology checkpoint sales-ontology                                  # the a
 It says how many rows the query returned when it returned more.
 With `--json` it prints `answer`, `sql`, `rows`, `row_count`, `truncated`, `reasoning`, `chart`, `sources`, `semantic_query`, `draft` and `passages` instead.
 Without `--conversation-id` a question is answered on its own: no history, no conversation and no chart.
-The app still records it for **Analytics**, which Data owners read: who asked it and when, the question, and the answer with its SQL, without its rows.
+The app still records it for **History**, which Data owners read: who asked it and when, the question, and the answer with its SQL, without its rows.
 It waits 900 seconds for the answer, which `--timeout` changes.
 
 The sources of an answer say where it came from and when: the generation of the ontology it used, the semantic query with its project and build, the entity resolutions applied to the question, the models used, and when the answer started and finished.
@@ -3492,7 +3587,7 @@ A Data owner moves such a system to the environment of its pin:
 
 **Delete** on the system's page, or `hops factory system delete <name> --assets`, deletes what the system created, as its `system.yaml` records it; it needs a Data owner, and it lists every step before it asks for confirmation:
 
-- the app, with its tables, and the jobs;
+- the app, with its tables, the jobs, and the chat agent, with its chat app and that app's folder, `Resources/chat-apps/<agent>_chat`;
 - the documents feature groups, `<name_>_documents`, `<name_>_passages` and `<name_>_document_pages`, which `system.yaml` records under `documents.writes`;
 - the semantic project, found by the id `system.yaml` records and deleted only while the project of that name still has that id and root; the definitions members wrote under its root are listed before the confirmation and deleted with it; an adopted semantic project, recorded with `created: false`, is kept;
 - the Trino catalogs and the mounted feature groups the system created, those with `created: true`, and never those it found; with a catalog, its connection secret when it is yours, and otherwise the command names the member whose secret it is, who deletes it in their account's secrets;
@@ -3941,6 +4036,14 @@ Cloud agnostic storage systems:
     Connect to supported CRM, sales, and analytics platforms.
 
     [:octicons-arrow-right-24: Configure](creation/crm_sales_analytics.md)
+
+- :simple-googlesheets:{ .lg .middle style="color:#34A853" } **Google Sheets**
+
+    ---
+
+    Copy the tabs of a Google spreadsheet into feature groups with a service account.
+
+    [:octicons-arrow-right-24: Configure][data-source-google-sheets]
 
 - :simple-gmail:{ .lg .middle style="color:#EA4335" } **Gmail**
 
@@ -6338,6 +6441,194 @@ The ingestion job supports full loads and incremental loads.
 For an incremental load, the remote query only returns rows whose cursor column is at least the last value the previous run loaded.
 
 ================================================================================
+# Google Sheets
+Source: https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_sheets/
+
+# How-To set up a Google Sheets Data Source { #data-source-google-sheets }
+
+## Introduction
+
+A Google Sheets data source reads the tabs of a Google spreadsheet with a Google Cloud service account.
+It holds the path of the service account's JSON key file in the project and, optionally, the ID of one spreadsheet.
+
+A spreadsheet tab is not mounted as an external feature group.
+A [dltHub ingestion job][ingest-data-with-dlthub] copies each tab you select into its own managed feature group, on demand or on a schedule.
+
+## Prerequisites
+
+You need a Google Cloud service account that can read the spreadsheet, and its JSON key.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), enable the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) in a Google Cloud project.
+2. Under `IAM & Admin` > `Service accounts`, create a service account in that project.
+    It needs no IAM role.
+3. Under the service account's `Keys` tab, add a key of type JSON and download it.
+4. In Google Sheets, share the spreadsheet with the service account's email address, such as `sheets-reader@my-project.iam.gserviceaccount.com`, as a `Viewer`.
+    Hopsworks only reads the spreadsheet, with the `https://www.googleapis.com/auth/spreadsheets.readonly` scope.
+5. Note the **spreadsheet ID**, the part of the spreadsheet's URL between `/d/` and the next `/`.
+    In `https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit`, the ID is `1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms`.
+
+The ingestion job takes the first row of a tab as the column names, so give every tab you ingest a header row.
+See the [dltHub Google Sheets documentation](https://dlthub.com/docs/dlt-ecosystem/verified-sources/google_sheets) for how the cells are read.
+
+!!! warning "Keep the key file in the project"
+    The data source stores the path of the key file, not its contents.
+    Hopsworks reads the file every time it lists the tabs, fetches a schema or runs an ingestion job, so do not move or delete the file while the data source is in use.
+    Anyone who can read the file can read every spreadsheet shared with the service account.
+
+## Creation in the UI
+
+### Step 1: Set up new Data Source
+
+Head to the `Data Sources` view on Hopsworks and click `New data source`.
+The `Add a data source` catalog opens below.
+Pick the `Google Sheets` card under `API & SaaS` to open the creation form.
+
+<figure markdown>
+  ![Data Source Creation](../../../../assets/images/guides/fs/data_source/data_source_overview.png)
+  <figcaption>The Data Source View in the User Interface</figcaption>
+</figure>
+
+### Step 2: Enter the key file and the spreadsheet
+
+Start by giving the data source a **name** and an optional **description**.
+
+1. Under **Authentication JSON Keyfile**, pick the key file from the project or upload it.
+    An uploaded key is stored in the `storage_connector_resources` directory of the project's feature store.
+2. Optionally enter the **Spreadsheet Id**.
+    Leave it empty to use the data source for several spreadsheets, and enter the ID for each feature group instead.
+3. Save the data source.
+
+A spreadsheet ID set on the data source applies to all its feature groups: a feature group cannot name another spreadsheet.
+
+## Creation with the Python SDK
+
+Upload the key file to the project first, for example to the `Resources` dataset.
+
+```python
+import hopsworks
+from hsfs.storage_connector import GoogleSheetsConnector
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+project.get_dataset_api().upload("sheets-key.json", "Resources")
+
+sheets = GoogleSheetsConnector(
+    id=None,
+    name="finance_sheets",
+    featurestore_id=fs.id,
+    key_path=f"/Projects/{project.name}/Resources/sheets-key.json",
+    spreadsheet_id="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+)
+sheets.save()
+```
+
+`spreadsheet_id` is optional, as in the UI.
+
+## Creation with the CLI
+
+```bash
+hops datasource create google-sheets finance_sheets \
+    --key-path /Projects/myproject/Resources/sheets-key.json \
+    --spreadsheet-id 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms
+```
+
+`--key-path` is the full HopsFS path of the uploaded key file, and `--spreadsheet-id` is optional.
+
+## Ingest tabs into feature groups
+
+Each feature group copies one tab of the spreadsheet.
+The tab is named by `DataSource.table`, and the spreadsheet by the data source or, when the data source has no spreadsheet ID, by `DataSource.spreadsheet_id`.
+Google Sheets tabs are always copied with a full load: every run replaces the rows of the feature group with the current content of the tab.
+
+### In the UI
+
+1. Open the data source from the `Data Sources` view and continue to the resource selection.
+2. If the data source has no spreadsheet ID, enter the **Spreadsheet Id**.
+3. Click `Discover sheets` to list the tabs of the spreadsheet, and select the tabs to ingest.
+4. For each selected tab, fetch the schema and set the feature group name, the features and the primary key.
+    Hopsworks infers the schema from a small sample of the tab's rows.
+5. Configure the ingestion job as described in [Ingest Data with dltHub][ingest-data-with-dlthub].
+
+When Google refuses the request, the error carries Google's message.
+An HTTP 403 means that the spreadsheet is not shared with the service account, or that the Google Sheets API is not enabled in the service account's Google Cloud project.
+
+### With the Python SDK
+
+`get_tables()` lists the tabs of the data source's spreadsheet, and `get_data()` returns the inferred schema and a preview of one tab.
+
+```python
+import hopsworks
+from hsfs.core.data_source import DataSource
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+sheets = fs.get_data_source("finance_sheets").storage_connector
+for tab in sheets.get_tables():
+    print(tab.table)
+
+fg = fs.create_feature_group(
+    name="budget_actuals",
+    version=1,
+    primary_key=["id"],
+    data_source=DataSource(storage_connector=sheets, table="Q1 Actuals"),
+    sink_enabled=True,
+)
+fg.save()
+fg.sink_job.run()
+```
+
+For a data source without a spreadsheet ID, pass `spreadsheet_id` to the `DataSource`.
+`get_tables()` needs the spreadsheet ID on the data source.
+
+To copy several tabs, create one ingestion job for all of them instead of one job per tab:
+
+```python
+import hopsworks
+from hsfs.core.data_source import DataSource
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+data_source = fs.get_data_source("finance_sheets")
+sheets = data_source.storage_connector
+job = data_source.new_ingestion_job(name="finance_sheets_ingest", table_parallelism=2)
+
+for tab, name in [("Q1 Actuals", "budget_actuals"), ("Q1 Plan", "budget_plan")]:
+    fs.get_or_create_feature_group(
+        name=name,
+        version=1,
+        primary_key=["id"],
+        data_source=DataSource(storage_connector=sheets, table=tab),
+        sink_enabled=True,
+        sink_job=job,
+    ).save()
+
+job.save()
+job.run()
+```
+
+!!! api "API reference"
+
+    - <code class="doc-symbol doc-symbol-method"></code> [`FeatureStore.get_data_source`][hsfs.feature_store.FeatureStore.get_data_source]
+    - <code class="doc-symbol doc-symbol-class"></code> [`DataSource`][hsfs.core.data_source.DataSource]
+    - <code class="doc-symbol doc-symbol-class"></code> <autoref identifier="hsfs.storage_connector.GoogleSheetsConnector" optional><code>GoogleSheetsConnector</code></autoref>
+
+    <a class="hops-api-cta" href="../../../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+## Disable the data source
+
+An administrator can remove Google Sheets from the data source catalog of the cluster by setting `enable_google_sheets_storage_connectors` to `false` in the cluster configuration.
+
+## Next Steps
+
+Move on to the [usage guide for data sources](../usage.md) to see how you can use your newly created data source.
+
+================================================================================
 # Gmail
 Source: https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/
 
@@ -8320,7 +8611,7 @@ This workflow is especially useful when you want to:
 - Materialize source data inside Hopsworks.
 - Schedule recurring ingestions.
 - Use full-load or incremental ingestion strategies.
-- Build managed feature groups from SQL, CRM, or REST API sources.
+- Build managed feature groups from SQL, CRM, Google Sheets, or REST API sources.
 
 For the full workflow, including schema selection, ingestion job configuration, loading strategies, and REST pagination, see [Ingest Data with dltHub][ingest-data-with-dlthub].
 
@@ -9797,7 +10088,8 @@ Only then the two deletions: the log entries the checkpoint now covers, and the 
 `delta_vacuum` deletes files that versions inside the retention window no longer reference.
 A query that is already running holds no lock on those files, so the retention has to stay comfortably longer than the longest query that runs against the group.
 It is also the time travel window: a version whose files have been vacuumed cannot be read, which is why a compaction has to be followed by a checkpoint.
-That includes the versions training datasets were created from: re-creating such a training dataset version fails with an error that names the vacuumed version, see [Reproducible training data][reproducible-training-data].
+That includes the versions training datasets were created from, with one exception: a version that only compactions separate from a later one is read from the compacted files, since they hold the same rows, for as long as the log entries in between are kept.
+Once a write changed the feature group before the compaction, re-creating the training dataset version fails with an error that names the vacuumed version, see [Reproducible training data][reproducible-training-data].
 
 The effect of a short retention is not that a vacuum deletes more, but that it deletes sooner.
 A run reclaims what earlier runs orphaned rather than its own rewrite, whose files are seconds old.
@@ -10154,9 +10446,9 @@ This ingestion flow supports multiple data sources:
 - A SQL-like source is ingested from a table or from a SQL query, see [Ingest from a SQL query][ingest-from-a-sql-query].
 - The SQL family currently includes Snowflake, BigQuery, Redshift, generic JDBC (MySQL, PostgreSQL, Oracle, SQL Server), and SAP HANA.
 - A [Hopsworks][data-source-hopsworks] source copies a feature group from another Hopsworks cluster, with full or incremental loads.
-- CRM and REST API sources use the ingestion path only.
+- CRM, [Google Sheets][data-source-google-sheets] and REST API sources use the ingestion path only.
 - Incremental loading is available for SQL and REST API sources.
-- CRM sources currently use full-load ingestion.
+- CRM and Google Sheets sources currently use full-load ingestion.
 - S3, GCS and ADLS object stores are not table sources of this flow; the same job copies their files into a dataset instead, see [Copy files from S3, GCS or ADLS into a dataset][files-ingestion].
 
 ## Step 1: Open the Data Source and start Feature Group creation
@@ -10197,6 +10489,8 @@ An incremental load, or a full load with a source cursor field, wraps the query 
 Each feature group ingested from a query keeps its own progress, so two feature groups can load different queries over the same table independently.
 
 For CRM sources, choose the source resource, click `Fetch Schema` and then configure the feature schema for the new feature group the same way.
+
+For Google Sheets sources, enter the spreadsheet ID if the data source has none, click `Discover sheets`, and select the tabs to ingest; each tab becomes a resource whose schema you fetch like a CRM resource.
 
 For REST API sources, first configure the endpoint before fetching the schema.
 
@@ -10258,10 +10552,10 @@ At this stage you can:
 When you are ready, click `Next: Configure Ingestion Job`.
 
 !!! note
-    `Create External Feature Group` is not supported for CRM and REST connectors.
+    `Create External Feature Group` is not supported for CRM, Google Sheets and REST connectors.
 
 !!! note
-    For CRM and REST sources, schema fetching reads only a small sample of records from the source.
+    For CRM, Google Sheets and REST sources, schema fetching reads only a small sample of records from the source.
     Hopsworks uses this sample to infer the feature-group schema before you create the ingestion job.
 
 ## Step 3: Configure the dltHub ingestion job
@@ -12010,14 +12304,16 @@ timeseries = pd.DataFrame(
 ### Setup Alerts
 
 While checking your feature engineering pipeline executed properly in the morning can be good enough in the development phase, it won't make the cut for demanding production use-cases.
-In Hopsworks, you can setup alerts if ingestion fails or succeeds.
+In Hopsworks, you can set up alerts on the outcome of data validation.
+When an insert saves a validation report, the validation success trigger fires if the data passes the Expectation Suite and the validation failure trigger fires if it fails, under both the `"ALWAYS"` and `"STRICT"` ingestion policies.
+The validation warning trigger never fires, since a validation report only passes or fails.
 
 First you will need to configure your preferred communication endpoint: slack, email or pagerduty.
 Check out [this page](../../../setup_installation/admin/alert.md) for more information on how to set it up.
-A typical use-case would be to add an alert on ingestion success to a Feature Group you created to hold data that failed validation.
+A typical use-case would be a validation failure alert on your production Feature Group in `"STRICT"` mode, so you know when an insert was rejected.
 Here is a quick walkthrough:
 
-1. Go the Feature Group page in the UI
+1. Go to the Feature Group page in the UI
 2. Scroll down and click on the `Add an alert` button.
 3. Choose the trigger, receiver and severity and click save.
 
@@ -13745,11 +14041,23 @@ Batch inference reads the latest data, also after `init_batch_scoring(training_d
 ### When the history has been removed
 
 Hopsworks does not stop table maintenance from removing history that a training dataset version reads: Delta `delta_vacuum` and log cleanup, Hudi cleaning and archival, and Iceberg snapshot expiry.
-Reading such a version then fails with `hopsworks.client.exceptions.MissingSnapshotError`, which names the snapshot:
+Compaction changes no rows, so on its own it does not cost a version its history.
+When `delta_optimize` rewrote the files of a recorded Delta version and `delta_vacuum` then deleted them, or an Iceberg compaction was followed by snapshot expiry, the version is read from the rewritten files.
+This holds for a new version too, which records the feature group's latest commit and not the compaction after it.
+It needs the table to still show that nothing but compaction came after the recorded snapshot:
+
+- no write, schema change or table property change in between;
+- for Delta, the log entries from the recorded version to the compaction, which log cleanup removes once a later checkpoint covers them and they are older than the log retention;
+- for Delta, a compaction that rewrote no file carrying a deletion vector, and at most 256 log entries of maintenance to follow;
+- for Iceberg, every compaction snapshot from the recorded one on, which a later snapshot expiry can remove.
+
+Reading a version whose snapshot cannot be read fails with `hopsworks.client.exceptions.MissingSnapshotError`, which names the snapshot:
 
 ```text
 Training dataset version 1 of feature view air_quality version 1 cannot be re-created exactly. Feature group sensors version 1 no longer has the snapshot it was read at (Delta version 3, committed 2026-01-09 08:00:00 UTC). Its history was removed by vacuum, log cleanup or snapshot expiry. Create a new training dataset version to read the current data.
 ```
+
+For a feature group on S3 or GCS, the Query Service reports a deleted data file as a failed read of that file instead.
 
 ### Engines and storage
 
@@ -21044,6 +21352,77 @@ A data scientist removing a member can only remove themselves.
 The project owner's role cannot be changed and the owner cannot be removed until they have transferred the project.
 
 ================================================================================
+# Project Costs
+Source: https://docs.hopsworks.ai/latest/user_guides/projects/project/costs/
+
+# How To Read the Cost of a Project
+
+## Introduction { #project-costs-introduction }
+
+In this guide, you will learn how a project's data owners read the Kubernetes cost of their project from Python, the `hops` CLI or the REST API.
+Each project runs in its own Kubernetes namespace, and the cost of that namespace is computed by OpenCost.
+Cost tracking must be enabled on the cluster by an administrator, see [Costs][costs-introduction].
+
+## Prerequisites { #project-costs-prerequisites }
+
+- You are a data owner of the project.
+  Data scientists, observers and members of other projects get HTTP 403.
+- An API key needs the `PROJECT` scope.
+- With cost tracking off the API answers HTTP 404 with error code 100083.
+- When OpenCost is not reachable the API answers HTTP 503 with error code 100081 and a general message; a cluster administrator sees the cause on the _Costs_ page.
+
+## Step 1: Read the cost from Python { #project-costs-python }
+
+```python
+import hopsworks
+
+
+project = hopsworks.login()
+costs = hopsworks.get_costs_api().get_project_costs("month")
+print(costs.total_cost, costs.currency)
+
+for bucket in costs.buckets:
+    if not bucket.observed:
+        print(bucket.start, "no data")
+        continue
+    print(bucket.start, sum(row.total_cost for row in bucket.items))
+
+other = hopsworks.get_costs_api().get_project_costs("week", project="fraud_detection")
+```
+
+The window is one of `hour`, `day`, `week` (the default), `month` or `year`, and `project` defaults to the project logged in to.
+The response has the shape of the administrators' namespace view with the project's own row alone: no other project, no idle capacity or unmounted volumes, and no share.
+Its totals are the project's, and the coverage is the cluster's, so a bucket with data and no row is one in which the project cost nothing, while a bucket without data is unknown cost.
+
+## Step 2: Read the cost from the CLI { #project-costs-cli }
+
+```bash
+hops project costs --window month
+hops project costs --window week --project fraud_detection --json
+```
+
+The command prints the table for the active project, or for the one named with `--project`, then a coverage line when some buckets have no data, and the totals.
+
+## Step 3: Read the cost from the REST API { #project-costs-rest }
+
+```text
+GET /hopsworks-api/api/project/<project id>/costs?window=<HOUR|DAY|WEEK|MONTH|YEAR>
+```
+
+A project that runs in a pre-created namespace shared with other projects answers HTTP 409 with error code 100084, because OpenCost cannot split that namespace's cost between the projects.
+A project created with the name of a deleted project gets its namespace, and with it the deleted project's cost history.
+
+!!! api "API reference"
+
+    - <code class="doc-symbol doc-symbol-function"></code> [`hopsworks.get_costs_api`][hopsworks.get_costs_api]
+    - <code class="doc-symbol doc-symbol-class"></code> [`CostsApi`][hopsworks_common.core.costs_api.CostsApi]
+        - <code class="doc-symbol doc-symbol-method"></code> [`get_project_costs`][hopsworks_common.core.costs_api.CostsApi.get_project_costs]
+    - <code class="doc-symbol doc-symbol-class"></code> [`NamespaceCosts`][hopsworks_common.cost.NamespaceCosts]
+    - <code class="doc-symbol doc-symbol-class"></code> [`CostRow`][hopsworks_common.cost.CostRow]
+
+    <a class="hops-api-cta" href="../../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+================================================================================
 # Search
 Source: https://docs.hopsworks.ai/latest/user_guides/projects/search/
 
@@ -21499,6 +21878,39 @@ A provider can carry several hosts, so add one row per host you need to authenti
 
 Click `Save Configuration` to save the configuration.
 
+#### Log in with GitHub instead of a token
+
+For `github.com` you can log in through your browser instead of creating a personal access token.
+The option is on by default; your administrator can turn it off or swap the app it uses (see below).
+
+1. Tick the `GitHub` checkbox and click `Log in with GitHub`.
+2. Hopsworks shows a one-time code.
+   Click `Open GitHub's device page`, which also copies the code, paste the code on the GitHub page and authorize the request.
+   Unless your administrator set up an app of their own, GitHub asks you to authorize `GitHub CLI`: that is the app Hopsworks logs you in with, the same one the Factory's `Login to GitHub` and `gh auth login` use.
+   Enter a code on that page only when you started the login yourself: whoever started it gets access to your GitHub account.
+3. Hopsworks notices the authorization within a few seconds and saves the login as the `github.com` host of the GitHub provider, with your GitHub login as the username.
+
+The login is stored the same way as a personal access token, so everything that uses your Git provider credential uses it: Git operations on repositories, jobs, apps and agent deployments started from a Git repository, Jupyter and the terminal.
+It replaces a token saved earlier for `github.com`, and Hopsworks asks you to confirm before it does.
+Other GitHub hosts, GitLab and BitBucket are configured with a token.
+
+!!! warning "Organizations may need to approve the login"
+    The login is an OAuth app token, not a personal access token.
+    An organization that [restricts OAuth apps](https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions), which GitHub turns on by default for new organizations, keeps its private repositories out of the login's reach until one of its owners approves the app.
+    Being logged in therefore does not mean every repository you can see on GitHub can be cloned.
+    If clones of an organization's repositories fail after you logged in, including ones that worked with the token the login replaced, ask an owner of that organization to approve the app (GitHub's authorization page has a `Request` button next to each organization), or remove the login and configure a personal access token again.
+
+!!! notice "Administrator setup"
+    By default the login uses the GitHub CLI's OAuth app, so it works with no setup.
+    To have your own name on GitHub's authorization page, and organizations approve your app instead of the GitHub CLI, register an OAuth app under your GitHub organization (`Settings` > `Developer settings` > `OAuth Apps`), tick `Enable Device Flow`, and set its client ID as the cluster configuration variable `github_device_login_client_id` (`variables.github_device_login_client_id` in the values of the `hopsworks` Helm chart).
+    No client secret is needed.
+    Set the variable to an empty value to turn the login off and leave only the token form.
+    The login requests the `repo` and `workflow` scopes.
+    If GitHub is reached through the proxy set in `git_github_https_proxy`, the login uses that proxy too.
+    The login supports an `http://` proxy, with or without a user name and password in the URL (percent-encode special characters); a proxy without a port is taken to listen on 1080, as git does.
+    With an `https://` or SOCKS proxy the login fails and says so, while git itself keeps working: users then configure a token.
+    If your organization restricts OAuth apps, approve the app the login uses for it (the GitHub CLI, or your own), or its members' logins cannot reach the organization's private repositories.
+
 ### Step 3: Provider is configured
 
 The configured provider should now be marked as configured.
@@ -21708,6 +22120,13 @@ An administrator can configure the certificates to trust in [Cluster Configurati
 
 The configured certificates are trusted in addition to the public certificate authorities, so public providers keep working.
 These settings apply to HTTPS remotes only and have no effect on SSH.
+They apply to Git operations started from the Hopsworks UI, to `git` run in Jupyter, in terminals (including by the Factory) and in agent jobs, and to the GitHub CLI `gh` in terminals.
+A Jupyter server, terminal or agent job reads them when it starts, so restart it after a change.
+`gh` uses them only with the terminal image of the same Hopsworks release, and it cannot skip certificate verification, so `git_disable_tls_verification` does not apply to it.
+Because of a security fix, the ConfigMap named by `git_custom_ca_configmap` must carry the label `hopsworks.ai/managed` in each project namespace.
+Add the label where you distribute the ConfigMap to the project namespaces.
+Without it, Git operations started from the UI fail with an error naming the ConfigMap, and Git in Jupyter, terminals and agent jobs trusts the public CAs only.
+The ConfigMap must not be named `hopsworks-git-ca`, the name Hopsworks writes the combined bundle to, and a `hopsworks-git-ca` ConfigMap that Hopsworks did not write is left as it is, with the same effect.
 
 !!! warning
     `git_disable_tls_verification` disables verification for all Git remotes, leaving those connections open to interception.
@@ -21724,6 +22143,11 @@ If the cluster reaches your Git provider through an HTTP proxy, an administrator
 | `git_bitbucket_http_proxy`, `git_bitbucket_https_proxy` | `""` | Proxy for Git traffic to Bitbucket. |
 
 An empty value means a direct connection.
+In Jupyter, terminals and agent jobs, a provider's proxy is used for its public host (github.com, gitlab.com, bitbucket.org), the cluster's GitHub host and every host you have saved a credential for in Account Settings > Git providers, on the scheme's default port, and for the remotes of the project's repositories of that provider on any port.
+A remote on another port that no repository of the project uses, such as `https://git.example.com:8443`, is reached directly; once a repository with that remote is cloned or added in the UI, Jupyter servers, terminals and agent jobs started after that use the proxy for it.
+In terminals, `gh` also uses the GitHub HTTPS proxy.
+Other tools, such as `pip`, do not use these proxies.
+A proxy whose URL contains a user name or password is used only for Git operations started from the UI.
 
 ## Going Further
 
@@ -27520,6 +27944,7 @@ hops app delete <name> --yes
 
 Use `--git-url` and `--entrypoint-script` for Git-backed Streamlit apps.
 Use `--entrypoint-command` and `--app-port` for custom apps.
+Use `--llm <source>:<id>` to give the app's code a model of the project's LLM gateway other than the project default, such as `--llm EXTERNAL:openai/gpt-5.4`; the app reads it as `HOPSWORKS_LLM_MODEL`.
 Add `--git-auto-redeploy` to roll a Git-backed app onto every new commit.
 Pass `--no-db-access` for an app that must not get the online database variables; Trino access does not depend on it.
 Apps scale to zero when idle by default; pass `--idle-cooldown-seconds` and `--cold-start-timeout-seconds` if the defaults do not fit, or `--no-idle-scale-to-zero` for an app that must stay up.
@@ -29490,16 +29915,10 @@ hops semantic query ecommerce_semantic --saved-query category_performance_quarte
 Each answer shows one sentence on what the query shows, the query itself, a chart, the rows and the SQL; a follow-up such as "only Europe" refines the previous query.
 **Edit query** changes an answer's metrics, group-bys, filters and time range and runs it again, and **Build a query** writes one from scratch, both without the LLM.
 
-The LLM is any OpenAI-compatible chat endpoint, set as the account environment variables of the member who starts the app:
-
-| Variable | Value |
-| --- | --- |
-| `LLM_URL` | The endpoint's base URL, such as `https://api.openai.com/v1`, or the OpenAI URL of an LLM deployment in the project. |
-| `LLM_MODEL` | The model name. |
-| `LLM_API_KEY` | The key the endpoint takes. |
-
-The blueprint's form saves them; without them the app answers no questions but its query builder works.
-Change them in **Account settings > Environment variables** and restart the app.
+The LLM is a model of the project's LLM gateway, which the app calls with its own key: the blueprint's form picks it, the project default model unless another is chosen.
+No endpoint or API key is asked for or saved.
+Without a usable model, when the cluster has no LLM gateway or the project has no default model, the app answers no questions but its query builder works, and its page says why.
+A Data owner sets the project default model and registers providers in the project settings, under **LLM Gateway**; the app follows a new default within five minutes, with no restart.
 
 The LLM writes the query, never the answer:
 
@@ -31038,7 +31457,8 @@ hops semantic test sales
 
 `compile --fail-on-error` waits for the build and exits 1 when it is `INVALID` or `FAILED`.
 `test` compiles, then runs every metric once on Trino, limited to one row, and exits 1 when any metric fails.
-Each metric runs ungrouped, or grouped by `metric_time` when its queries [must be][semantic-metric-types-requirements]:
+The metrics run together in one ungrouped query, and those whose queries [must be][semantic-metric-types-requirements] grouped by `metric_time` in a second one, so each feature group is read once.
+When one of the two queries fails, its metrics run one by one, and the table names each metric that fails:
 
 ```text
 Build 1: VALID (0 errors, 0 warnings)
@@ -38364,7 +38784,7 @@ At the cap, a predictor pod keeps at most `60 * 60 * 36` traces online, about 1.
 Hopsworks checks the tablespace and DataMemory every 5 minutes.
 A paused deployment reads `paused_reason == "DISK_NEARLY_FULL"` or `"MEMORY_NEARLY_FULL"` on `deployment.tracing`, and its page says tracing is paused.
 The pause lifts once both have at least 10 points more than the threshold free.
-Expired and deleted traces free space for later traces in the same table, not in the tablespace, so a disk pause lifts once an administrator adds a data file to the tablespace.
+Expired and deleted traces free space for later traces in the same table, not in the tablespace, so a disk pause lifts only once an administrator [grows the tablespace][rondb-disk-storage-grow], or a dropped or truncated table returns its space to it.
 The settings are Helm values under `hopsworks.variables`; a changed cap reaches running pods the next time their tracing is switched or they restart.
 Deleting a deployment deletes its traces.
 
@@ -41217,7 +41637,7 @@ without you having to spell every detail out in the prompt:
 Refs are resolved server-side at launch time by the platform - you don't need
 to write any glue code.
 
-### Step 6: Environment variables (optional)
+### Step 6: Environment variables (optional) { #agent-task-environment-variables }
 
 Use this card to supply credentials and other env vars the agent needs at
 runtime. Vars set here are merged on top of:
@@ -41242,6 +41662,20 @@ can't override them, but referencing them inside the prompt (e.g.
 The platform also injects `SHARED_DATASETS_DIR` pointing at the project's
 shared-datasets folder under `/hopsfs/`, so prompts can refer to it as
 `${SHARED_DATASETS_DIR}/...` without hard-coding the path.
+
+Check **Give the agent my git credentials** to let the agent clone and push over HTTPS with the credentials saved in Account Settings > Git providers, as in a terminal.
+It is off by default, because the agent then acts with your access to every repository those credentials reach.
+The grant is yours: only the runs you start get your credentials, including scheduled runs of a task you created, and runs other members start get none.
+When another member or an Airflow DAG saves the task, the grant turns off; check it again to give it for the task as it now is.
+A run started with arguments, or by an Airflow DAG, gets no credentials either.
+A run gets none after the task's environment is rebuilt or its skills file changes, until you save the task again.
+Only you can create or change the schedule of a task you gave your credentials.
+A run that gets your credentials gets only your own account environment variables, not the project ones other members set.
+A Copilot task uses the GitHub token saved in Git providers as its login only in runs that get your credentials this way; other runs need a Copilot login of their own.
+A copy of a task starts without the grant.
+To limit what the agent can reach, save a token with narrower access in Git providers.
+Do not put a token in an environment variable, in this card or in your account: project members can read them.
+Commits are authored with your name and email either way.
 
 ### Step 7: Resources, environment, alerts
 
@@ -41271,13 +41705,13 @@ The agent pod resolves provider credentials in this priority order:
    credentials persist in HopsFS at `/hopsfs/Users/<you>/.claude/.credentials.json`
    and `/hopsfs/Users/<you>/.codex/auth.json`. The agent pod symlinks `~/.claude`
    and `~/.codex` to those paths automatically - no API key needed.
-2. **`ANTHROPIC_API_KEY` / `OPENAI_API_KEY` from env.** If terminal credentials
-   are missing or invalid, the agent falls back to these env vars. Set them
-   under Account -> Environment variables (applies to all your jobs) or in this
-   job's Environment variables section (applies just to this job).
-3. **AI provider secrets table.** If you've configured AI providers under
-   Project Settings, those keys are also injected. Per-job env vars override
-   them.
+2. **AI provider keys.** If you've configured AI providers under
+   Project Settings > Agents, those keys are injected as `ANTHROPIC_API_KEY`,
+   `OPENAI_API_KEY` or `GH_TOKEN`. Keep keys there rather than in environment
+   variables, which project members can read.
+3. **`ANTHROPIC_API_KEY` / `OPENAI_API_KEY` from env.** A variable of that name
+   in your account or the job's Environment variables overrides the AI provider
+   key.
 
 Most users only need to do step 1 once.
 
@@ -41349,6 +41783,7 @@ fields are:
 | `hooks` | AgentHook[] | no | - | Pre/post tool-use hooks (claude only) |
 | `skillsRef` | string | no | - | Path to a `.md` skills file on HopsFS |
 | `envVars` | string[] | no | - | `"KEY=VALUE"` strings |
+| `gitCredentials` | boolean | no | `false` | Give the agent your saved git provider credentials (see [Step 6][agent-task-environment-variables]) |
 | `environmentName` | string | no | `agent-job` | Must be `agent-job` or a clone of it |
 | `resourceConfig` | object | no | default | `{ cores, memory, gpus, diskGb }`; `diskGb` is the local disk limit in GB, `1` to `16384`, unset for no limit |
 | `hopsfsMountConfig` | object | no | cluster default | `{ memory, cores, namenodeConnections }` of the `/hopsfs` mount container, each key optional |
@@ -41381,7 +41816,7 @@ visible via the Logs button on the execution row.
   reasonable runs don't trip it. Default 50.
 - **The image must be `agent-job` or a clone** - other Python environments
   don't ship the Claude/Codex CLIs and will be rejected at job-create time.
-- **Reserved env-var prefixes** - see [Step 6](#step-6-environment-variables-optional);
+- **Reserved env-var prefixes** - see [Step 6][agent-task-environment-variables];
   `HOPS_`, `HOPSWORKS_`, `HOPSFS_`, and `AGENT_` are owned by the platform.
 
 ================================================================================
@@ -43183,7 +43618,19 @@ ms.deploy_agent(
         summarize={"provider": "hopsworks", "deployment": "my-llm"}
     ),
 )
+
+# or the agent's own model on the project's LLM gateway, which needs no key either
+ms.deploy_agent(
+    entry="my_agent.py",
+    name="support_agent",
+    llm={"source": "EXTERNAL", "id": "openai/gpt-5.4"},
+    memory=DeploymentMemoryConfig(summarize={"provider": "gateway"}),
+)
 ```
+
+The `gateway` provider folds with the model the project's LLM gateway gives the deployment: the one picked with `llm`, or the project default model.
+The agent pod calls the gateway with its own serving key, so the policy holds no address or key.
+A `model` in the policy names another model the same gateway routes; without it the agent's own model folds.
 
 ### In code
 
@@ -43453,11 +43900,12 @@ Summarizing runs after the reply has streamed and is awaited before the request 
 ## Summarizers
 
 A summarizer is any callable taking the previous summary and the turns to fold and returning the new summary, sync or async.
-Three are shipped.
+Four are shipped.
 
 ```python
 from hopsworks_agents.protocol import (
     anthropic_summarizer,
+    gateway_summarizer,
     hopsworks_summarizer,
     openai_summarizer,
 )
@@ -43466,10 +43914,12 @@ from hopsworks_agents.protocol import (
 summarize = openai_summarizer()  # OPENAI_API_KEY, or a Hopsworks secret
 summarize = anthropic_summarizer()
 summarize = hopsworks_summarizer("my-llm")  # an LLM deployed in this project
+summarize = gateway_summarizer()  # the workload's model on the project's LLM gateway
 ```
 
 `openai_summarizer` also speaks to anything with the same chat-completions shape through `base_url`, such as a vLLM or Ollama instance in the cluster, a LiteLLM proxy, or Azure.
 `hopsworks_summarizer` needs no key at all: it reaches an LLM deployment in the project through the inference gateway with the credential the agent pod already holds.
+`gateway_summarizer` needs none either: it calls the project's LLM gateway with that credential, for the model Hopsworks gave the workload.
 
 !!! api "API reference"
 
@@ -46983,9 +47433,12 @@ gcloud container clusters create $CLUSTER_NAME \
   --disk-size 250 \
   --num-nodes 6 \
   --enable-ip-alias \
+  --gateway-api=standard \
   --service-account hopsworks-ai-instances@$PROJECT_ID.iam.gserviceaccount.com \
   --scopes cloud-platform
 ```
+
+`--gateway-api=standard` makes GKE install the Gateway API CRDs, which [Envoy Gateway][envoy-gateway], on by default, uses; the chart does not install its own on GKE, as described in [CustomResourceDefinitions][envoy-gateway-crds].
 
 With `--scopes cloud-platform`, the roles of the service account decide what the nodes can access.
 The default scopes only allow reading from Cloud Storage, and Hopsworks writes its data to the bucket.
@@ -47122,6 +47575,11 @@ kserve:
     envoyFilter:
       corsAllowedOrigins:
         - https://HOST_DOMAIN
+
+# GKE owns the Gateway API CRDs: Envoy Gateway uses them instead of installing its own.
+hw-envoy-gateway:
+  gatewayApiCrds:
+    enabled: false
 ```
 
 During the install, the chart issues the Ingress TLS certificate for `HOST_DOMAIN` from the Hopsworks certificate authority, so set the host before you install.
@@ -48014,7 +48472,7 @@ Source: https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_va
 # Envoy Gateway values { #helm-values-hw-envoy-gateway }
 
 Values under `hw-envoy-gateway` configure the Envoy Gateway controller, the Gateway API front door of Standard-mode model deployments, and the hook that applies its CustomResourceDefinitions.
-The subchart is installed when `global._hopsworks.envoyGateway.enabled` is true (off by default); the Gateway itself, its policies and its Service are configured under `kserve.envoyGateway` in [KServe values][helm-values-kserve].
+The subchart is installed with KServe (`hopsworks.variables.kube_kserve_installed`) and renders while `global._hopsworks.envoyGateway.enabled` is true (on by default); the Gateway itself, its policies and its Service are configured under `kserve.envoyGateway` in [KServe values][helm-values-kserve].
 See [Envoy Gateway][envoy-gateway] for what the chart installs and what the cluster needs.
 The LLM Gateway's controller ships in the same subchart, and its values, under `hw-envoy-gateway.aiGateway`, are listed in [LLM Gateway values][helm-values-hw-envoy-ai-gateway].
 
@@ -48031,7 +48489,7 @@ Source: https://docs.hopsworks.ai/latest/setup_installation/common/helm_chart_va
 # LLM Gateway values { #helm-values-hw-envoy-ai-gateway }
 
 Values under `hw-envoy-gateway.aiGateway` configure the LLM Gateway controller, its mutating webhook and the hook that applies its CustomResourceDefinitions.
-They ship in the `hw-envoy-gateway` subchart, whose other values are listed in [Envoy Gateway values][helm-values-hw-envoy-gateway], and are used when `global._hopsworks.envoyGateway.aiGateway.enabled` is true (off by default).
+They ship in the `hw-envoy-gateway` subchart, whose other values are listed in [Envoy Gateway values][helm-values-hw-envoy-gateway], and are used when `global._hopsworks.envoyGateway.aiGateway.enabled` is true (on by default).
 The AI Gateway itself, its policies and its tracing are configured under `kserve.envoyGateway.aiGateway` in [KServe values][helm-values-kserve], and the trace collector and table under `hopsworks.agentRouter` in [Hopsworks values][helm-values-hopsworks].
 See [LLM Gateway][llm-gateway] for what the feature installs and what the cluster needs.
 
@@ -49106,9 +49564,10 @@ Knative-mode deployments keep running through Istio as before.
 
 --8<-- "setup_installation/admin/envoy_gateway/traffic.html"
 
-!!! info "Off by default"
+!!! info "On by default"
 
-    An upgrade to 5.3 that does not turn the feature on routes nothing differently.
+    An upgrade to 5.3 with the default values installs Envoy Gateway and moves each Standard-mode deployment to it once its new routes are accepted, without a restart; the move itself fails no request.
+    The authenticator's restart during that upgrade can still fail a few requests; see [Envoy Gateway][upgrade-envoy-gateway] in the upgrade guide.
     API keys are checked by `model-serving-authenticator` on both paths, so access rules stay the same.
 
 !!! warning "Required before 5.4"
@@ -49118,21 +49577,27 @@ Knative-mode deployments keep running through Istio as before.
 
 ## How to enable it { #envoy-gateway-enable }
 
-Two values in `global._hopsworks.envoyGateway` control the feature:
+Two values in `global._hopsworks.envoyGateway` control the feature, both `true` by default:
 
 - `enabled` installs Envoy Gateway and its Gateway.
 - `kserveStandardMode` moves the Standard-mode deployments to it.
-  It is `true` by default, so `enabled` alone does both; set it to `false` to install Envoy Gateway without moving any traffic.
+  Set it to `false` to install Envoy Gateway without moving any traffic.
+
+The [LLM Gateway][llm-gateway], also on by default, runs on both, and rendering fails while it is on without them.
+Set `aiGateway.enabled: false` whenever you set either of them to `false`.
 
 === "New installation"
 
-    Set `enabled`, and both steps happen in one install:
+    The default values do both steps in one install.
+    To install without Envoy Gateway:
 
     ```yaml
     global:
       _hopsworks:
         envoyGateway:
-          enabled: true
+          enabled: false
+          aiGateway:
+            enabled: false
     ```
 
 === "Cluster with running deployments"
@@ -49143,8 +49608,9 @@ Two values in `global._hopsworks.envoyGateway` control the feature:
     global:
       _hopsworks:
         envoyGateway:
-          enabled: true
-          kserveStandardMode: false # set to true in the second upgrade
+          kserveStandardMode: false # remove in the second upgrade
+          aiGateway:
+            enabled: false # remove in the second upgrade
     ```
 
     Follow [Envoy Gateway][upgrade-envoy-gateway] in the upgrade guide, which lists the checks before, between and after the two upgrades.
@@ -49248,7 +49714,7 @@ kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.metadata.annot
 
 To turn the feature off, upgrade twice in the reverse order.
 
-1. Set `kserveStandardMode: false`, which moves the deployments back to Istio without restarting them.
+1. Set `kserveStandardMode: false` and `aiGateway.enabled: false`, which moves the deployments back to Istio without restarting them.
    Hopsworks keeps each deployment's Gateway routes until its Istio route has been in place for 30 seconds.
 2. Wait until Hopsworks has moved every deployment back, which is when no Gateway route of Hopsworks is left:
 
@@ -49256,12 +49722,12 @@ To turn the feature off, upgrade twice in the reverse order.
    kubectl get httproutes.gateway.networking.k8s.io -n <namespace> -l serving.hops.works/gateway-route
    ```
 
-3. Set `enabled: false`, which removes Envoy Gateway.
+3. Set `enabled: false`, keeping `aiGateway.enabled: false`, which removes Envoy Gateway.
 
 !!! warning "Use `helm upgrade`, not `helm rollback`"
 
     The Gateway objects are created and removed by install and upgrade hooks, which `helm rollback` does not run, so a rollback would leave them and the Envoy proxies behind.
-    If that happened, upgrade with `enabled: true` and `kserveStandardMode: false`, which brings the Envoy Gateway controller back, and then turn the feature off as above, so the controller can remove the proxies.
+    If that happened, upgrade with `enabled: true`, `kserveStandardMode: false` and `aiGateway.enabled: false`, which brings the Envoy Gateway controller back, and then turn the feature off as above, so the controller can remove the proxies.
 
 Uninstalling Hopsworks with the feature on removes the Envoy proxies, the Gateway objects and the routes Hopsworks created.
 KServe's own routes live in the project namespaces and go when those are deleted.
@@ -51665,9 +52131,9 @@ It runs on top of [Envoy Gateway][envoy-gateway], and the Hopsworks backend adds
 
 The model list can trail the routes by up to about a minute after a deployment starts or stops, since the LLM Gateway reads it from a mounted Secret that the kubelet refreshes on its own schedule.
 
-## How to enable it { #llm-gateway-enable }
+## Install and upgrade { #llm-gateway-enable }
 
-One value on top of the Envoy Gateway ones turns the feature on:
+The LLM Gateway is on by default, with Envoy Gateway:
 
 ```yaml
 global:
@@ -51679,10 +52145,11 @@ global:
 ```
 
 `aiGateway.enabled` installs the CRDs, the controller and the AI Gateway, and publishes the LLM Gateway.
-Rendering fails when it is on without `envoyGateway.enabled`.
+Rendering fails when it is on without `envoyGateway.enabled` or `envoyGateway.kserveStandardMode`, so set it to `false` with either of them.
+A release without KServe (`hopsworks.variables.kube_kserve_installed: false`), a satellite included, installs neither gateway, with no values change.
 All values are listed in [Envoy Gateway values][helm-values-hw-envoy-gateway] and under `kserve.envoyGateway.aiGateway` in [KServe values][helm-values-kserve].
 
-Before enabling:
+Before an install, or an upgrade from 5.2:
 
 1. Stop the started deployments with a [reserved name][llm-gateway-reserved-names], or recreate them under another name.
    A started deployment has an InferenceService and a stopped one has none, and only started ones count: `kubectl get isvc -A --field-selector metadata.name=v1`.
@@ -51697,7 +52164,7 @@ Before enabling:
 4. If your values restate `prometheus.prometheus.serverFiles."prometheus.yml".scrape_configs`, keep the two `gen_ai_*` `metric_relabel_configs` rules of the `kubernetes-service-endpoints` job as the chart has them.
    With [external providers][llm-gateway-external-providers] on, the chart fails to render without them, because they keep each project's metrics in its own namespace.
 
-Then enable with one `helm upgrade`.
+Then run the install or the `helm upgrade`.
 Two hook Jobs run before the templates, a few seconds each: `envoy-ai-gateway-crd-install`, which applies the six CRDs, and the existing `kserve-ingress-gateway-apply`, which now also applies the AI Gateway.
 The controller and the AI Gateway come up, the Envoy Gateway controller restarts once for its new configuration, and the Istio Lua filter and the forward rule change without a pod restart.
 The backend's next pass then creates the routes of the started Standard-mode vLLM deployments that the LLM Gateway serves.
@@ -52033,21 +52500,20 @@ For the same reason, a request is refused only once the bucket is already empty,
 
 With tracing on, the LLM Gateway records an OpenTelemetry span for every request, and administrators and project members browse them on the trace pages.
 
-!!! warning "Off by default, and keep it off on RonDB 26.02"
+!!! warning "External RonDB 26.02.14 or later"
 
-    On RonDB 26.02 the queries behind the trace pages can stop a RonDB data node, as described under [Limitations][llm-gateway-limitations].
-    That is why tracing is off by default.
+    With an external RonDB, use 26.02.14 or later: on earlier 26.02 releases the queries behind the trace pages can stop a RonDB data node, as described under [Limitations][llm-gateway-limitations].
 
-Tracing has its own switch next to `aiGateway.enabled`:
+Tracing is on by default and has its own switch next to `aiGateway.enabled`.
+To turn it off:
 
 ```yaml
 global:
   _hopsworks:
     envoyGateway:
       aiGateway:
-        enabled: true
         tracing:
-          enabled: true
+          enabled: false
 ```
 
 While it is off:
@@ -52074,11 +52540,12 @@ Both trace pages mark such a span as truncated, and also a span whose column doe
 `kserve.envoyGateway.aiGateway.tracing.captureContent`, `false` by default, decides whether prompts and responses are stored.
 While it is false:
 
-- The sidecar gets `OPENINFERENCE_HIDE_INPUTS`, `OPENINFERENCE_HIDE_OUTPUTS` and `OPENINFERENCE_HIDE_EMBEDDINGS_TEXT` set to `true`, so message contents, output text and embedding inputs are left out of the spans.
+- The sidecar gets `OPENINFERENCE_HIDE_INPUTS`, `OPENINFERENCE_HIDE_OUTPUTS`, `OPENINFERENCE_HIDE_EMBEDDINGS_TEXT` and `OPENINFERENCE_HIDE_LLM_INVOCATION_PARAMETERS` set to `true`, so message contents, output text, embedding inputs and the request parameters, which hold the prompt of an image generation request and the input text of a speech request, are left out of the spans.
 - The `messages` column keeps the role of each message, with its content replaced by `__REDACTED__`.
 - The collector keeps only `Error code: <status>` of a span's status and of its exception event.
 
 Model name, token counts, status, timing, user and session stay, because they are what usage and debugging need.
+The tool definitions a chat or Responses request carries (each tool's name, description and parameter schema) also stay: Agent Router writes them to the span whatever the settings above say.
 
 !!! tip "Turn content capture on only with the users' agreement"
 
@@ -52116,9 +52583,8 @@ Drop the table by hand when it is no longer wanted.
     - fails when `featurestore_online_tablespace` names a tablespace that does not exist, or contains characters other than letters, digits and underscores;
     - never drops or moves an existing table: changing the tablespace, or adding one after the table was created in memory, leaves the table where it is, with a warning in the Job's log, until it is dropped by hand.
 
-    The chart creates `ts_1` at install with the size of the disk-column volume, `rondb.rondb.resources.requests.storage.diskColumnGiB` (2 GiB by default), or `InitialTablespaceSizeGiB` when that is set.
+    The chart creates `ts_1` at install, 2 GiB by default, and grows it with more data files, as [RonDB disk storage][rondb-disk-storage] describes.
     Size it for the spans one TTL keeps, next to what feature groups and deployment traces store there.
-    On an installed cluster, a larger volume does not grow the tablespace: add a data file with `ALTER TABLESPACE ... ADD DATAFILE`.
 
     When the tablespace has no free extent left, inserts that need new space fail, and the collector logs the failure and drops those spans, which adding space later does not bring back.
     Spans the TTL purge has deleted free space for later spans in the same table, not in the tablespace.
@@ -52163,13 +52629,13 @@ The access logs carry the same user, model and token counts per request, for aud
 - Sharing is per deployment and has no finer grain: a deployment shared with a project is open to every member of it with an allowed role, and one shared with all projects to every user with an allowed role.
 - MCP and `InferencePool` backends are not part of it.
 - Some changes keep a cluster default model that no longer answers, see [Set the cluster default model][llm-gateway-cluster-default].
-- On RonDB 26.02 (26.02.11 and 26.02.13 tested), the queries behind the trace pages can stop a RonDB data node with error 2341, `DBQACC (Line: 2154) Check m_curr_acc->oprec_pool.getValidPtr(loopPtr) failed`.
+- On RonDB 26.02 releases before 26.02.14 (26.02.11 and 26.02.13 tested), the queries behind the trace pages can stop a RonDB data node with error 2341, `DBQACC (Line: 2154) Check m_curr_acc->oprec_pool.getValidPtr(loopPtr) failed`.
   It happens when one statement reads the `messages` column and looks up parent spans by primary key, which the project trace list, the session view and the message search do, with the table in memory or on disk alike.
-  That is why [tracing][llm-gateway-tracing] is off by default.
+  The chart's own RonDB is a later release; with an external RonDB, use 26.02.14 or later or turn [tracing][llm-gateway-tracing] off.
 - The rows of one span can be large when `captureContent` is on, since `messages`, `attributes` and `events` hold up to `OTEL_MAX_TEXT_BYTES` each.
   A shorter `ttlSeconds` keeps fewer spans for the same traffic, once the TTL purge has deleted the expired ones, but does not give back space the table already holds in the tablespace.
 - Enabling the feature, or changing `tracing.enabled`, `captureContent` or the tracing endpoint, changes the GatewayConfig environment, which rolls the AI Gateway's Envoy pods once, for the reason given under [What gets installed][llm-gateway-components].
-- On OpenShift, `values.openshift.yaml` leaves both `envoyGateway.enabled` and `aiGateway.enabled` off.
+- On OpenShift, `values.openshift.yaml` turns both `envoyGateway.enabled` and `aiGateway.enabled` off.
 - The controller logs `Failed to add finalizer to object` once per ReferenceGrant it sees, the per-project grants of the Hopsworks Gateway included.
   The chart's Role refuses that write on purpose: a finalizer of the controller on those grants would block their deletion once the controller is gone, and the AI routes and backends never cross a namespace, so the controller needs nothing from the grants.
 
@@ -52294,7 +52760,7 @@ Any other value is set as `GH_HOST` in every Terminal and agent job pod started 
 - `github-login` in the Terminal logs `gh` in to that host, and the Hopsworks UI opens that host's device-code page for it.
 - Copilot CLI signs in to that host, with its own `/login` or with the `gh` login.
 - The factories create repositories, open pull requests and request reviews on that host.
-- An agent job that runs Copilot falls back to a user's GitHub token from **Account settings > Git providers** only when it was saved for that host, the job's environment sets no token and does not point Copilot at another host, and the user has no Copilot login of their own from the Terminal.
+- An agent job that runs Copilot falls back to a user's GitHub token from **Account settings > Git providers** only in a run that [gets that user's Git credentials][agent-task-environment-variables], when the token was saved for that host, the job's environment sets no token and does not point Copilot at another host, and the user has no Copilot login of their own from the Terminal.
   A fine-grained personal access token used this way needs the **Copilot Requests** account permission, which a token made for Git operations alone does not have, and Copilot refuses a classic token ([GitHub's authentication requirements](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli)).
 
 A user's own `COPILOT_GH_HOST` environment variable still points Copilot at another host in that user's Terminal.
@@ -53715,24 +54181,8 @@ Its keys, its indexed columns and the start time stay in memory; the request, th
 Disk columns have a fixed width, so each record reserves about 13,000 bytes of `ts_1`, and the default 2 GB data file holds about 150,000 records, next to the other tables that store columns on disk, such as feature groups with disk columns.
 
 A record expires 30 days after its query started, by a time to live in the table's definition: RonDB stops returning it, and purges it.
-At about 150,000 records per 2 GB, the history alone needs more than the default data file on a cluster that runs more than 5,000 metric queries a day: add room to `ts_1`, or shorten the time to live.
+At about 150,000 records per 2 GB, the history alone needs more than the default data file on a cluster that runs more than 5,000 metric queries a day: [grow `ts_1`][rondb-disk-storage-grow], or shorten the time to live.
 Every query is recorded, those answered from the result cache included, so count each chart refresh of a Superset dashboard.
-
-Check the free space from a MySQL server of RonDB:
-
-```sql
-SELECT FILE_NAME,
-       FREE_EXTENTS * EXTENT_SIZE / 1024 / 1024 AS free_mb,
-       TOTAL_EXTENTS * EXTENT_SIZE / 1024 / 1024 AS total_mb
-FROM INFORMATION_SCHEMA.FILES
-WHERE TABLESPACE_NAME = 'ts_1' AND FILE_TYPE = 'DATAFILE';
-```
-
-Add a data file to `ts_1`, with a name no other data file has:
-
-```sql
-ALTER TABLESPACE ts_1 ADD DATAFILE 'ts_1_data_file_1.dat' INITIAL_SIZE = 1G ENGINE ndbcluster;
-```
 
 Change the time to live, in seconds, such as 14 days:
 
@@ -53741,7 +54191,7 @@ ALTER TABLE hopsworks.semantic_query COMMENT = 'NDB_TABLE=TTL=1209600@started';
 ```
 
 When `ts_1` has no free extent, the history records that do not fit are lost, and the gateway counts them in `semantic_query_records_dropped_total`; queries keep running.
-The `LowDiskDataFileExtents` alert fires when less than 20% of `ts_1` has been free for 5 minutes.
+The `LowDiskDataFileExtents` alert fires when less than 20% of `ts_1` has been free for 5 minutes; [RonDB disk storage][rondb-disk-storage-watch] shows where to check the free space.
 
 ## Monitoring { #semantic-admin-monitoring }
 
@@ -55511,16 +55961,18 @@ Open **Changes** to correlate Kubernetes changes and Helm releases with the time
 Open **Certificates** to inspect expiry for certificates issued by the Hopsworks certificate operator.
 An expired certificate lowers the overall status to **Degraded** at most, because the register does not record whether a service still uses the certificate.
 
-## Interpret RonDB memory { #cluster-overview-rondb }
+## Interpret RonDB memory and disk { #cluster-overview-rondb }
 
-Open **RonDB** to compare data-node status and DataMemory usage and to search table allocations by database and table name.
+Open **RonDB** to compare data-node status and DataMemory usage, to check the space left in its tablespaces, and to search table allocations by database and table name.
 The overview tile reports the highest DataMemory utilization among data nodes with readings.
-The RonDB page reports node status, DataMemory, and table allocation independently, so available readings remain visible if one source is unavailable.
+The RonDB page reports node status, DataMemory, disk data, and table allocation independently, so available readings remain visible if one source is unavailable.
 
 - **DataMemory used** and **DataMemory total** describe the shared DataMemory pool on each node.
   Check individual nodes and whether all data nodes have a reading when assessing how much the cluster can grow.
-- **Allocated memory** and **Allocated disk** describe the space allocated to a table.
-  The **Free within** columns describe unused space within those allocations.
+- **Disk data** shows each tablespace with its used, free and total space and a row per data file, and the undo log space each data node uses.
+  [RonDB disk storage][rondb-disk-storage] describes how to grow the tablespace `ts_1`.
+- **Memory** and **Disk** under **Table allocation** describe the space allocated to a table, with the unused space within it underneath.
+  Select either header to order the tables by that allocation, largest first.
   Use per-node DataMemory for cluster capacity planning, since tables share that pool and can request further allocations.
   Table allocation alone cannot establish a row growth limit.
 
@@ -55722,6 +56174,627 @@ Grafana signs you in with your Hopsworks account when you open it from Hopsworks
 ## Going Further
 
 You can read [Grafana Documentation](https://grafana.com/docs/) to learn how to use it advancedly.
+
+================================================================================
+# Costs
+Source: https://docs.hopsworks.ai/latest/setup_installation/admin/monitoring/costs/
+
+# Costs { #cluster-costs }
+
+## Introduction { #costs-introduction }
+
+The _Costs_ page under _Cluster Settings_ shows what the cluster cost over the last hour, day, week, month or year, grouped by Kubernetes namespace or by department.
+Each Hopsworks project runs in its own namespace, so a namespace row is the cost of that project's jobs, notebooks, deployments, apps and storage.
+The page is available to administrators only.
+
+The cost model is [OpenCost](https://opencost.io/), which runs in its own namespace and reads the Prometheus bundled with the Hopsworks chart.
+Hopsworks calls OpenCost from the backend on behalf of administrators and keeps a daily history of the results; the browser never calls OpenCost.
+
+Prices come from OpenCost's pricing configuration.
+Without your own prices, OpenCost uses its on-premises default prices, so the numbers show relative cost between namespaces rather than what you pay.
+The currency shown next to each amount is a label only: it does not convert anything, and it should name the currency of the prices you configure.
+
+## Prerequisites { #costs-prerequisites }
+
+- An administrator account on the Hopsworks cluster.
+- `kubectl` and `helm` access to the Kubernetes cluster that runs Hopsworks, to install OpenCost and to upgrade the Hopsworks chart.
+- The examples below assume Hopsworks is installed in namespace `hopsworks` and OpenCost goes into namespace `opencost`.
+
+## Step 1: Install OpenCost { #costs-install-opencost }
+
+OpenCost 1.121.3 does not authenticate its read API and listens on port 9003 on every interface.
+Anyone who can reach that port can read the cost of every namespace, so OpenCost is installed behind a `kube-rbac-proxy` sidecar:
+
+- The sidecar listens on HTTPS port 9443 and forwards only `/allocation/compute` to OpenCost on `127.0.0.1:9003`.
+- It accepts only service-account tokens issued for the `opencost` audience, and checks each request with a TokenReview and a SubjectAccessReview for `get services/proxy opencost` in namespace `opencost`.
+- Only the Hopsworks service account, `hopsworks-service-account`, is granted that permission.
+- A NetworkPolicy allows port 9003 only from the Hopsworks Prometheus server and port 9443 only from the Hopsworks pods.
+- The OpenCost UI and MCP server are disabled, because both serve the same data without authentication.
+
+The steps below create these objects by hand and install the published chart `opencost/opencost` version 2.5.33 (OpenCost 1.121.3).
+
+### Create the TLS certificate { #costs-tls-certificate }
+
+Set the namespace Hopsworks runs in and the name of its Helm release; every command below uses them.
+The Hopsworks Prometheus Service is named after the release, `<release>-prometheus-server`.
+
+```bash
+HOPSWORKS_NAMESPACE=hopsworks
+HOPSWORKS_RELEASE=hopsworks
+```
+
+Create a self-signed certificate for the OpenCost Service and store it in Secret `opencost-tls`.
+Then publish only the certificate, without its key, as ConfigMap `opencost-ca` in the Hopsworks namespace, where the Hopsworks pods read it to verify OpenCost.
+
+```bash
+kubectl create namespace opencost
+
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+  -keyout tls.key -out tls.crt -subj "/CN=opencost.opencost.svc" \
+  -addext "subjectAltName=DNS:opencost.opencost.svc,DNS:opencost.opencost.svc.cluster.local"
+kubectl -n opencost create secret tls opencost-tls --cert=tls.crt --key=tls.key
+
+kubectl -n "$HOPSWORKS_NAMESPACE" create configmap opencost-ca --from-file=ca.crt=tls.crt
+rm tls.key tls.crt
+```
+
+### Create the proxy configuration, RBAC and NetworkPolicy { #costs-rbac-networkpolicy }
+
+Apply the proxy configuration, its RBAC, the RoleBinding that lets Hopsworks read OpenCost, and the NetworkPolicy.
+The shell fills in `$HOPSWORKS_NAMESPACE`:
+
+```bash
+cat <<EOF | kubectl apply -f -
+# Every request the proxy accepts is checked as "get services/proxy opencost".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencost-kube-rbac-proxy
+  namespace: opencost
+data:
+  config.yaml: |
+    authorization:
+      resourceAttributes:
+        namespace: opencost
+        apiVersion: v1
+        resource: services
+        subresource: proxy
+        name: opencost
+---
+# The proxy validates tokens and permissions through the Kubernetes API.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: opencost-kube-rbac-proxy
+rules:
+  - apiGroups: [authentication.k8s.io]
+    resources: [tokenreviews]
+    verbs: [create]
+  - apiGroups: [authorization.k8s.io]
+    resources: [subjectaccessreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: opencost-kube-rbac-proxy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: opencost-kube-rbac-proxy
+subjects:
+  - kind: ServiceAccount
+    name: opencost
+    namespace: opencost
+---
+# Hopsworks may read OpenCost through the proxy.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opencost-reader
+  namespace: opencost
+rules:
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: [opencost]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opencost-reader
+  namespace: opencost
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: opencost-reader
+subjects:
+  - kind: ServiceAccount
+    name: hopsworks-service-account
+    namespace: $HOPSWORKS_NAMESPACE
+---
+# 9003 only from the Hopsworks Prometheus server, 9443 only from the Hopsworks pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opencost-ingress
+  namespace: opencost
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opencost
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: $HOPSWORKS_NAMESPACE
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              app.kubernetes.io/component: server
+      ports: [{port: 9003}]
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: $HOPSWORKS_NAMESPACE
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hopsworks
+      ports: [{port: 9443}]
+EOF
+```
+
+The NetworkPolicy takes effect only on a CNI that enforces NetworkPolicy.
+On a CNI that does not (for example plain flannel), port 9003 stays reachable from any pod by pod IP; port 9443 is authenticated either way.
+
+### Install the OpenCost chart { #costs-opencost-chart }
+
+Save the following values as `opencost-values.yaml`.
+They point OpenCost at the Hopsworks Prometheus, add the `kube-rbac-proxy` sidecar on port 9443, disable the UI and MCP server, and set the prices.
+
+```yaml
+# The Hopsworks Prometheus keeps pods carrying these annotations; OpenCost's
+# allocation queries read back the cost metrics it exports itself.
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9003"
+  prometheus.io/path: /metrics
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+opencost:
+  exporter:
+    # Any name; OpenCost uses it when Prometheus metrics carry no cluster id.
+    defaultClusterId: hopsworks
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+  prometheus:
+    internal:
+      enabled: true
+      # serviceName and namespaceName are set on the helm command below.
+      port: 80
+  ui:
+    enabled: false
+  mcp:
+    enabled: false
+  extraContainers:
+    - name: kube-rbac-proxy
+      image: quay.io/brancz/kube-rbac-proxy:v0.18.0
+      args:
+        - --secure-listen-address=0.0.0.0:9443
+        - --upstream=http://127.0.0.1:9003/
+        - --tls-cert-file=/etc/opencost-tls/tls.crt
+        - --tls-private-key-file=/etc/opencost-tls/tls.key
+        - --auth-token-audiences=opencost
+        - --allow-paths=/allocation/compute
+        - --config-file=/etc/kube-rbac-proxy/config.yaml
+      ports:
+        - name: https-auth
+          containerPort: 9443
+          protocol: TCP
+      volumeMounts:
+        - name: opencost-tls
+          mountPath: /etc/opencost-tls
+          readOnly: true
+        - name: kube-rbac-proxy-config
+          mountPath: /etc/kube-rbac-proxy
+          readOnly: true
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: [ALL]
+  # Hourly prices in the currency you display. These are OpenCost's on-prem defaults.
+  customPricing:
+    enabled: true
+    provider: custom
+    costModel:
+      description: On-prem pricing (OpenCost defaults)
+      CPU: 0.031611
+      spotCPU: 0.006655
+      RAM: 0.004237
+      spotRAM: 0.000892
+      GPU: 0.95
+      storage: 0.00005479452
+      zoneNetworkEgress: 0.01
+      regionNetworkEgress: 0.01
+      internetNetworkEgress: 0.12
+
+service:
+  extraPorts:
+    - name: https-auth
+      port: 9443
+      targetPort: 9443
+
+extraVolumes:
+  - name: opencost-tls
+    secret:
+      secretName: opencost-tls
+  - name: kube-rbac-proxy-config
+    configMap:
+      name: opencost-kube-rbac-proxy
+```
+
+To price the cluster at your own rates, replace the numbers under `opencost.customPricing.costModel`.
+
+```bash
+helm repo add opencost https://opencost.github.io/opencost-helm-chart
+helm repo update opencost
+helm upgrade --install opencost opencost/opencost \
+  --namespace opencost \
+  --version 2.5.33 \
+  --values opencost-values.yaml \
+  --set-string opencost.prometheus.internal.serviceName="$HOPSWORKS_RELEASE-prometheus-server" \
+  --set-string opencost.prometheus.internal.namespaceName="$HOPSWORKS_NAMESPACE" \
+  --wait --timeout 10m
+```
+
+OpenCost's API is now at `https://opencost.opencost.svc.cluster.local:9443`.
+The OpenCost pod runs two containers, the exporter and the proxy:
+
+```bash
+kubectl -n opencost get pods -l app.kubernetes.io/name=opencost
+```
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE
+opencost-<suffix>           2/2     Running   0          2m
+```
+
+Check that OpenCost refuses unauthenticated reads, from a throwaway pod in another namespace:
+
+```bash
+kubectl run -n default opencost-probe --rm -i --restart=Never --image=curlimages/curl -- \
+  curl -sk -m 5 -o /dev/null -w '%{http_code}\n' \
+  https://opencost.opencost.svc.cluster.local:9443/allocation/compute
+```
+
+It prints `401`, or `000` followed by kubectl reporting the pod failed where the CNI enforces the NetworkPolicy, because curl gives up after 5 seconds.
+The same request to `http://opencost.opencost.svc.cluster.local:9003/allocation/compute` must print `000`.
+If it answers, the CNI does not enforce the NetworkPolicy, and every pod in the cluster can read every namespace's costs on that port.
+
+The end-to-end check is the _Costs_ page after [Step 2][costs-enable-hopsworks]: if a piece is missing, the page names it, see [Troubleshooting][costs-troubleshooting].
+
+### Air-gapped clusters { #costs-air-gapped }
+
+Mirror the two images the install pulls into your registry, from `docker.hops.works` or from their origin:
+
+- `docker.hops.works/ghcr.io/opencost/opencost:1.121.3` (origin `ghcr.io/opencost/opencost:1.121.3`), the OpenCost exporter.
+- `docker.hops.works/quay.io/brancz/kube-rbac-proxy:v0.18.0` (origin `quay.io/brancz/kube-rbac-proxy:v0.18.0`), the proxy sidecar.
+
+The OpenCost UI image (`ghcr.io/opencost/opencost-ui`) is not needed, because the UI is disabled.
+
+Download the chart on a machine with internet access and install it from the archive:
+
+```bash
+helm pull opencost/opencost --version 2.5.33
+helm upgrade --install opencost ./opencost-2.5.33.tgz \
+  --namespace opencost \
+  --values opencost-values.yaml \
+  --set opencost.exporter.image.registry=<your-registry> \
+  --set opencost.exporter.image.repository=<path>/opencost \
+  --set opencost.exporter.image.tag=1.121.3 \
+  --set-string opencost.prometheus.internal.serviceName="$HOPSWORKS_RELEASE-prometheus-server" \
+  --set-string opencost.prometheus.internal.namespaceName="$HOPSWORKS_NAMESPACE" \
+  --wait --timeout 10m
+```
+
+Setting `image.tag` replaces the chart's pinned reference, `1.121.3@sha256:4cdd173253e5abba048dfe2cfa968707a5b59d774157d5356940d0d923a6c281`, so the digest is no longer checked.
+Mirror that digest to keep the same image.
+
+Point the sidecar `image` under `opencost.extraContainers` in `opencost-values.yaml` at your mirror of `kube-rbac-proxy` as well.
+
+## Step 2: Enable Costs in Hopsworks { #costs-enable-hopsworks }
+
+Set `hopsworks.opencost.enabled` to `true` in the values of the Hopsworks Helm chart and upgrade the release:
+
+```yaml
+hopsworks:
+  opencost:
+    enabled: true
+```
+
+This does two things:
+
+- It sets the cluster configuration variable `enable_opencost` to `true`, which adds _Costs_ to the _Cluster Settings_ sidebar and starts the daily cost history.
+- It mounts a projected volume on the Hopsworks server pods (`hopsworks-instance` and `hopsworks-admin`) at `/var/run/secrets/opencost`, holding a service-account token for the `opencost` audience (`token`, 3600 seconds, rotated by the kubelet) and the `ca.crt` key of ConfigMap `opencost-ca`.
+
+The token is valid for OpenCost only: its audience is `opencost`, so the Kubernetes API does not accept it.
+The ConfigMap is optional in the volume, so the pods start without it, but the _Costs_ page reports a missing certificate until it exists.
+
+The settings are these Helm values:
+
+| Helm value | Default | Meaning |
+| --- | --- | --- |
+| `hopsworks.opencost.enabled` | `false` | Sets `enable_opencost` and mounts the credentials volume. |
+| `hopsworks.opencost.caConfigMapName` | `opencost-ca` | ConfigMap in the Hopsworks namespace whose `ca.crt` key holds the OpenCost certificate. |
+| `hopsworks.variables.opencost_api_url` | `https://opencost.opencost.svc.cluster.local:9443` | OpenCost API URL, in the form `https://host:port` with no path. Plain `http` is refused, because the token would cross the network in cleartext. |
+| `hopsworks.variables.opencost_currency` | `USD` | Currency label shown next to every amount. Display only. |
+| `hopsworks.variables.opencost_history_retention_days` | `400` | Days of daily namespace cost history kept in the database. |
+
+Set these in the Helm values, not in the [Cluster Configuration][cluster-configuration] page.
+The chart writes `enable_opencost` and the `opencost_*` variables into the database on every install and upgrade, so a change made in the UI is reset by the next `helm upgrade`.
+
+## Step 3: View the costs { #costs-view }
+
+Click on your name in the top right corner of the navigation bar, choose _Cluster Settings_, then choose _Costs_ in the left sidebar.
+The page URL keeps the window, the grouping, the filters and the chart view (`?window=MONTH&group=department&dept=7&view=workload`), so a view can be shared as a link.
+
+### Toolbar { #costs-toolbar }
+
+- **Window**: _Last hour_, _Last day_, _Last week_ (the default), _Last month_ or _Last year_.
+- **Group by**: _Namespace_ or _Department_.
+- **Namespace** and **Department**: show only the selected namespaces or departments, in the table, the chart, the summary and the CSV.
+  _Not a project_ selects the namespaces that belong to no single department.
+  The Namespace filter is shown in the namespace grouping only; the Department filter applies to both.
+  While a filter is active, idle capacity and unmounted volumes are left out, the summary reads _Total (filtered)_, and each row's share is still its fraction of the whole window.
+- **Export CSV**: downloads the table as shown, filters applied, including the CPU core-hours and RAM GiB-hours requested and used behind each efficiency.
+- **Refresh**: fetches the window again.
+
+### Summary { #costs-summary }
+
+The summary bar above the chart shows:
+
+- **Total**: the cost of the whole cluster over the window, idle capacity included.
+- **Idle**: the cost of node capacity no pod requested.
+- **GPU workloads** and **CPU workloads**: the cost of the workloads in each class, as defined in [GPU and CPU workloads][costs-gpu-cpu-workloads].
+- **Efficiency**: the cost-weighted efficiency of all namespaces, see [Efficiency][costs-efficiency].
+- **Window**: the start and end of the window in UTC.
+- **Coverage**: shown only when some buckets of the window have no data, for example "Data for 5 of 7 days".
+
+When some buckets have no data, a notice above the chart says where the data starts and why the earlier buckets are empty.
+
+### Cost over time { #costs-chart }
+
+The chart stacks the cost of each bucket of the window: 10-minute intervals for the last hour, hours for the last day, days for the last week and month, and calendar months for the last year.
+All times are UTC, and the bucket that has not ended yet is marked _in progress_.
+
+- **By namespace** (or **By department**): the 8 most expensive namespaces or departments of the window, then _Other_, then _Idle_.
+  In the department grouping, _Not a project_ is its own series.
+  A namespace keeps one colour across all buckets.
+- **By workload**: GPU workloads, CPU workloads, Idle and Unmounted.
+
+A bucket without data has no bar and a _No data_ band, because its cost is unknown, which is different from a cost of zero.
+
+### Table { #costs-table }
+
+The table lists one row per namespace (or department), sorted by total cost, most expensive first:
+
+| Column | Content |
+| --- | --- |
+| Namespace or Department | The namespace, or the department name. |
+| Department | Namespace grouping only: the department of the namespace's project, or a dash when the namespace belongs to no project or is shared by projects of different departments. |
+| Namespaces | Department grouping only: how many namespaces the row sums. |
+| CPU, GPU, RAM, Storage, Network | The cost of each resource. GPU is the cost of the GPUs alone. |
+| Other | Load balancers, shared and external costs. |
+| Total | The sum of the cost columns. |
+| GPU workloads, CPU workloads | The row's total split by workload class. They add up to Total for namespace, department and Not a project rows; Idle capacity and Unmounted volumes have no workloads, so these columns show a dash there and are 0 in the API. |
+| Share | The row's total as a fraction of the window's total. |
+| Efficiency | Used over requested CPU and RAM, see [Efficiency][costs-efficiency]. |
+
+Three rows are not projects:
+
+- **Idle capacity**: node capacity that no pod requested.
+- **Unmounted volumes**: persistent volumes and load balancers that no pod uses.
+- **Not a project** (department grouping only): namespaces that belong to no project, such as the Hopsworks namespace, `kube-system`, `opencost` and the namespaces of deleted projects, plus namespaces shared by projects of different departments.
+
+When the table is narrower than 1248 pixels, the GPU, Network and Other columns are hidden.
+Below 1024 pixels, Department and the workload columns are hidden too.
+All columns are in the CSV export.
+
+### Departments { #costs-departments }
+
+The department grouping sums each namespace into the department of the project that uses it.
+
+- The project's current department is used for the whole window, so a project moved to another department takes its past cost with it.
+- A project without a department is counted in the default department.
+- The totals are the same in both groupings for the same window.
+
+## Step 4: Read the costs from Python or the CLI { #costs-python-cli }
+
+The Python API and the `hops` CLI return the same data as the page.
+The account must be a platform administrator; an API key needs the `ADMIN` scope.
+
+```python
+import hopsworks
+
+
+hopsworks.login()
+costs_api = hopsworks.get_costs_api()
+
+costs = costs_api.get_namespace_costs("month")
+print(costs.total_cost, costs.currency)
+print(costs.coverage.observed_buckets, "of", costs.coverage.total_buckets, "buckets")
+
+df = costs.to_pandas()
+print(df[["namespace", "department_name", "total_cost", "share"]])
+
+departments = costs_api.get_department_costs("week")
+for row in departments.items:
+    if row.kind == "DEPARTMENT":
+        print(row.department_name, row.namespace_count, row.total_cost)
+```
+
+The window is one of `hour`, `day`, `week` (the default), `month` or `year`.
+Each row has a `kind`: `NAMESPACE`, `DEPARTMENT`, `UNASSIGNED` (Not a project), `IDLE` or `UNMOUNTED`.
+
+The CLI prints the table, a coverage line when some buckets have no data, and the totals:
+
+```bash
+hops admin costs --window month
+hops admin costs --window week --by department
+hops admin costs --window day --json
+```
+
+`--window` takes the same values as the Python API, `--by` takes `namespace` (the default) or `department`, and `--json` prints the full response.
+The last two lines of the table output have this form:
+
+```text
+Total <total> <currency>, idle <idle>, efficiency <efficiency>, <window> from <start> to <end> (UTC)
+GPU workloads: <gpu workloads> | CPU workloads: <cpu workloads>
+```
+
+The REST API is under `/hopsworks-api/api/admin/costs`, for platform administrators, with a session or an API key with the `ADMIN` scope:
+
+```text
+GET /hopsworks-api/api/admin/costs/namespaces?window=<HOUR|DAY|WEEK|MONTH|YEAR>
+GET /hopsworks-api/api/admin/costs/departments?window=<HOUR|DAY|WEEK|MONTH|YEAR>
+```
+
+`window` defaults to `WEEK`.
+Both answer the JSON the Python API reads: `window`, `start`, `end`, `currency`, `coverage`, `totals`, `items` and `buckets`.
+A field without a value is left out of the JSON rather than sent as `null`.
+An unknown window answers HTTP 400, and a caller who is not an administrator HTTP 403.
+Cost tracking turned off answers HTTP 404 with error code 100083, and OpenCost unreachable HTTP 503 with error code 100081.
+
+!!! api "API reference"
+
+    - <code class="doc-symbol doc-symbol-function"></code> [`hopsworks.get_costs_api`][hopsworks.get_costs_api]
+    - <code class="doc-symbol doc-symbol-class"></code> [`CostsApi`][hopsworks_common.core.costs_api.CostsApi]
+        - <code class="doc-symbol doc-symbol-method"></code> [`get_namespace_costs`][hopsworks_common.core.costs_api.CostsApi.get_namespace_costs]
+        - <code class="doc-symbol doc-symbol-method"></code> [`get_department_costs`][hopsworks_common.core.costs_api.CostsApi.get_department_costs]
+    - <code class="doc-symbol doc-symbol-class"></code> [`NamespaceCosts`][hopsworks_common.cost.NamespaceCosts]
+        - <code class="doc-symbol doc-symbol-method"></code> [`to_pandas`][hopsworks_common.cost.NamespaceCosts.to_pandas]
+    - <code class="doc-symbol doc-symbol-class"></code> [`CostRow`][hopsworks_common.cost.CostRow]
+    - <code class="doc-symbol doc-symbol-docs"></code> [OpenCost docs](https://opencost.io/docs/)
+
+    <a class="hops-api-cta" href="../../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+### Project costs for data owners { #costs-project-data-owners }
+
+A project's data owners can read the cost of that project without being platform administrators, see [Project costs][project-costs-introduction].
+
+## How the costs are computed { #costs-computation }
+
+### History and retention { #costs-history }
+
+OpenCost stores nothing itself: it recomputes costs from Prometheus, which keeps 7 days of metrics.
+The last hour and the last day are computed by OpenCost on request.
+Hopsworks stores the cost of each namespace for every complete UTC day, checking once an hour, and keeps those days for `opencost_history_retention_days` (400 by default).
+The last week, month and year are read from the stored days, and OpenCost computes only the days not stored yet, usually today.
+
+The stored days are rows of the Hopsworks database table `hopsworks.namespace_daily_cost` (one row per namespace and day), so they are included in RonDB backups and restored with the cluster.
+Reinstalling or upgrading OpenCost loses no history and needs nothing copied back: OpenCost has no store of its own, and Hopsworks serves the stored days without it.
+While OpenCost is not installed, the last week, month and year show the stored days, and the last hour and day say that OpenCost is not reachable.
+Losing Prometheus data loses only the days not stored yet: today, and yesterday until two hours after midnight UTC.
+
+History starts when OpenCost and Hopsworks with Costs enabled are both installed.
+A day is stored only while Prometheus still holds it, so a day is lost if Hopsworks is down for longer than 7 days after it.
+
+### Coverage { #costs-coverage }
+
+A bucket without any data, for example before OpenCost was installed, is reported as unobserved and is not counted as zero cost.
+The totals and the table cover the observed buckets only, and the coverage line says how many buckets that is.
+
+### Data freshness { #costs-freshness }
+
+Completed hourly and 10-minute buckets are cached for up to one hour, and the current bucket is refreshed live, about every 30 seconds.
+Hopsworks therefore shows what OpenCost has computed within a minute, and the cost of finished periods at most an hour late.
+A workload that just started can still take up to 5 minutes to appear, because OpenCost samples Prometheus every 5 minutes.
+Hopsworks fills this cache in the background every 10 minutes, so a page load normally only waits for the current bucket, under a second.
+Right after Hopsworks restarts, the first load of the Last day and Last week windows can take up to about 15 seconds, until the first background fill a minute after start.
+
+### Efficiency { #costs-efficiency }
+
+CPU efficiency is CPU core-hours used divided by CPU core-hours requested, and RAM efficiency is the same for RAM byte-hours.
+The Efficiency column weights CPU and RAM efficiency by their cost.
+It shows:
+
+- `No requests` when the namespace used CPU and RAM without requesting any, where OpenCost would report 100%.
+- A dash for idle capacity, unmounted volumes, and namespaces that requested nothing.
+
+An efficiency above 100% means pods used more than they requested.
+Month and year efficiencies are computed from the summed hours of the stored days, not averaged from daily percentages.
+
+### GPU and CPU workloads { #costs-gpu-cpu-workloads }
+
+A workload is a Kubernetes controller: a Job, Deployment, StatefulSet, SparkApplication, DaemonSet and so on.
+In each hour, or each 10-minute interval in the last hour, a workload that requested GPU-hours is a GPU workload, and every other workload is a CPU workload.
+The class takes the workload's whole cost, including its CPU, RAM, storage and network, so GPU workloads is larger than the GPU column, which is the cost of the GPUs alone.
+A workload can be a GPU workload in one hour and a CPU workload in the next.
+In a day, month or year it is split between the two classes by the hours in which it requested a GPU.
+
+Pods without a controller share one workload per namespace and are classified together.
+Hopsworks jobs, notebooks, deployments and apps all have controllers.
+
+### Limitations { #costs-limitations }
+
+- OpenCost samples Prometheus every 5 minutes.
+  A pod that starts and finishes between two samples, such as a job that runs for 30 seconds, may get no cost at all.
+- Costs can be slightly negative on a fresh OpenCost install, because of OpenCost's adjustments; they are shown as they are.
+- Costs follow OpenCost's pricing configuration.
+  Change the prices in the OpenCost values and the currency label in `opencost_currency` together.
+
+## Troubleshooting { #costs-troubleshooting }
+
+When Hopsworks cannot read OpenCost, the page shows _OpenCost is not available_ with the cause, and the API returns HTTP 503 with error code 100081.
+Every cause except a misconfigured URL starts with `OpenCost is not reachable at <url>:`, followed by one of the details below.
+
+| Message | Cause and fix |
+| --- | --- |
+| A connection error, such as `UnknownHostException` or `ConnectException` | OpenCost is not running, or `opencost_api_url` does not point at the proxy. Check the OpenCost pod and the URL, and on an enforcing CNI check that the NetworkPolicy admits the Hopsworks pods on 9443. |
+| `OpenCost rejected Hopsworks' token (401): it must be a service-account token for the opencost audience` | The proxy's `--auth-token-audiences` does not match the token's audience `opencost`. |
+| `The token at /var/run/secrets/opencost/token is not for the opencost audience, so it is not sent` | Something other than the chart's credentials volume is mounted there. Hopsworks sends only tokens for the `opencost` audience. |
+| `OpenCost denied Hopsworks (403): check the opencost-reader RoleBinding in the OpenCost namespace` | The `opencost-reader` RoleBinding is missing or names another service account or namespace. |
+| `No OpenCost certificate at /var/run/secrets/opencost/ca.crt: ...` | The credentials volume is not mounted, or ConfigMap `opencost-ca` with key `ca.crt` is missing from the Hopsworks namespace. For the volume, set `hopsworks.opencost.enabled: true` and upgrade the Hopsworks chart. Recreate it as in [Recreate the certificate ConfigMap][costs-recreate-ca]. Right after OpenCost is reinstalled this message is expected for about a minute, until the kubelet updates the file in the Hopsworks pods. |
+| `OpenCost has no /allocation/compute at this URL (404)` | `opencost_api_url` points at something other than OpenCost. |
+| `OpenCost rejected the query: ...` | OpenCost answered HTTP 400 to the query Hopsworks built, usually because its version is not the one this guide installs. |
+| `opencost_api_url is misconfigured: expected https://host:port, got ...` | The URL is not `https`, or has a path, query or credentials in it. |
+
+A page that loads but shows no namespaces at all usually means OpenCost reads the wrong Prometheus.
+Check that `opencost.prometheus.internal.serviceName` and `namespaceName` name the Hopsworks Prometheus Service, `<release>-prometheus-server` in the Hopsworks namespace.
+
+### Recreate the certificate ConfigMap { #costs-recreate-ca }
+
+Recreate `opencost-ca` from the certificate the proxy already serves, so that it matches the running proxy.
+Set `HOPSWORKS_NAMESPACE` again in a new shell: with it empty, kubectl creates the ConfigMap in the context's namespace instead.
+
+```bash
+HOPSWORKS_NAMESPACE=hopsworks
+kubectl -n opencost get secret opencost-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
+kubectl -n "$HOPSWORKS_NAMESPACE" create configmap opencost-ca --from-file=ca.crt
+rm ca.crt
+```
+
+A new certificate from [Create the TLS certificate][costs-tls-certificate] does not match the running proxy unless Secret `opencost-tls` is replaced too and OpenCost restarted.
+
+### Cost tracking turned off { #costs-turned-off }
+
+When `enable_opencost` is `false`, _Costs_ is not in the sidebar, the page says _Cost tracking with OpenCost is not enabled on this cluster_, and the API returns HTTP 404 with error code 100083.
+Set `hopsworks.opencost.enabled: true` and upgrade the Hopsworks chart.
 
 ================================================================================
 # Export Metrics
@@ -56921,6 +57994,91 @@ The PodDisruptionBudget therefore applies whether asynchronous upload is on or o
 With `datanode.count: 1`, the default, the chart renders no PodDisruptionBudget.
 
 ================================================================================
+# RonDB Disk Storage
+Source: https://docs.hopsworks.ai/latest/setup_installation/admin/rondb_disk_storage/
+
+# RonDB disk storage { #rondb-disk-storage }
+
+## Introduction
+
+RonDB stores disk columns in tablespaces, in data files on the volume of each RonDB data node.
+The RonDB chart creates the tablespace `ts_1`.
+It holds the [query history of the semantic layer][semantic-admin-history-storage] and the traces of model deployments, and, unless the configuration variable `featurestore_online_tablespace` names another tablespace, the disk columns of online feature groups and the spans of the [LLM Gateway][llm-gateway].
+
+At install, `ts_1` gets `ts_1_data_file_0.dat` and one more data file per entry of `rondb.rondb.rondbConfig.InitialTablespaceAdditionalDataFilesGiB`, which is empty by default.
+File 0 has `rondb.rondb.rondbConfig.InitialTablespaceSizeGiB` GiB when that is above 0, else `rondb.rondb.resources.requests.storage.diskColumnGiB` (2 GiB by default).
+RonDB cannot resize a data file in use, so `ts_1` grows by adding data files.
+
+## Watch the free space { #rondb-disk-storage-watch }
+
+Under **Disk data**, the **RonDB** page of the [cluster overview][cluster-overview-rondb] shows each tablespace with its used, free and total space and a row per data file.
+Its **Alerts** page reports the known issue **RonDB tablespace below 20% free** while a tablespace has less than 20% free.
+
+Two alerts watch `ts_1`, summed over its data files:
+
+| Alert | Fires when |
+| ----- | ---------- |
+| `LowDiskDataFileExtents` | less than 20% of `ts_1` has been free for 5 minutes |
+| `OutOfDiskDataFileExtents` | less than 10% of `ts_1` has been free for 1 minute |
+
+When `ts_1` has no free extent left, inserts that need new space in it fail.
+Deleted and expired rows free space only for later rows of the same table; dropping or truncating a table returns its space to the tablespace.
+
+## Grow the tablespace { #rondb-disk-storage-grow }
+
+Set the new data files in the values of the Hopsworks chart and upgrade.
+For example, a cluster installed with the default 2 GiB grows by 8 GiB with:
+
+```yaml
+rondb:
+  rondb:
+    rondbConfig:
+      InitialTablespaceSizeGiB: 2
+      InitialTablespaceAdditionalDataFilesGiB: [8]
+    resources:
+      requests:
+        storage:
+          diskColumnGiB: 10
+```
+
+- `InitialTablespaceSizeGiB` is the size of `ts_1_data_file_0.dat` on the running cluster.
+- `InitialTablespaceAdditionalDataFilesGiB` lists one size in GiB per added data file, named `ts_1_data_file_1.dat` and up.
+  Later growth appends to the list.
+  The list takes at most 32 entries, because the RonDB management server refuses a configuration line longer than 1023 characters and the chart writes all data files on one line, so grow in few, large steps.
+  Past 32 files, `ts_1` grows only through a backup and a [restore into a new cluster][rondb-disk-storage-restore] whose values list fewer, larger files.
+  RonDB cannot remove or resize a data file in use, so the data file Job fails an upgrade that changes or leaves out the entry of an existing file: keep every entry.
+  An emptied list is not refused, because it runs no data file Job: `ts_1` keeps its files, and a restore from those values creates a smaller tablespace.
+- `diskColumnGiB` must hold `ts_1_data_file_0.dat` and every listed file, or the chart refuses to render.
+
+Before the upgrade, grow every RonDB data node volume to the size these values need, as the [RonDB documentation](https://docs.rondb.com/rondb_helm/#growing-the-disk-data-tablespace) describes.
+The data files share the volume `rondb-ndbmtd-node-group-<g>-<r>` with the other files of the data node, unless `rondb.rondb.resources.requests.storage.classes.diskColumns` gives them the volume `rondb-ndbmtd-dc-node-group-<g>-<r>`.
+With Helm, the upgrade refuses before any change while a volume is too small, and its message names the volume and the parts of the size it needs.
+Once the list is set, every upgrade runs this check, and the size of a shared volume also counts the local checkpoints and the redo, undo and log sizes, so an upgrade that raises `rondb.rondb.resources.limits.memory.ndbmtdsMiB` or a log size can be refused too until the volumes are grown.
+Under Argo CD, keep `rondb.rondb.resources.requests.storage.ndbmtdGiB` as installed and, when the data files have a volume of their own, set `diskColumnVolumeGiB` to that volume's installed size: Argo CD takes the volume claim templates of the RonDB StatefulSets from the values, and a sync fails when they change.
+Argo CD skips the volume check before the change, so grow the volumes first: a file that does not fit fails the data file Job after the sync with NDB error 1509, on a shared volume with free space it takes space the other data node files are sized for, and an in-place restore whose list does not fit stops at its initial start.
+Argo CD renders the RonDB chart as a new install unless `global._hopsworks.mode` is `upgrade`: set it once Hopsworks is installed, or a sync publishes the list and adds no data file.
+Sync the whole application: the data file Job is a hook, and a sync of selected resources runs no hooks, so it adds no data file.
+
+A change to the list restarts only the RonDB management server: the data nodes and MySQL servers keep running.
+The Job `rondb-tablespace-data-files` then adds the missing data files online.
+Give `helm upgrade` a `--timeout` that covers the file writes, since Helm waits for the Job only that long.
+When the timeout runs out first, Helm reports the upgrade as failed while the Job keeps running, which `kubectl get job rondb-tablespace-data-files` shows.
+Let the Job finish before upgrading again, because the next upgrade deletes it, even in the middle of a write.
+Running the upgrade again with the same values completes an upgrade that failed part way.
+The RonDB StatefulSets keep the volume size of the installation for data replicas added later: before adding one, recreate them with the grown size as the RonDB documentation describes.
+
+Data files added to `ts_1` by hand with `ALTER TABLESPACE ... ADD DATAFILE` must be the first entries of the list, in the order of their names and with their sizes, because the Job refuses data files the list does not name.
+A data file added by hand under another name than `ts_1_data_file_<n>.dat`, or with a size that is not a whole number of GiB, blocks growth through these values: contact support for such a cluster.
+
+The chart manages only `ts_1`.
+Grow another tablespace, such as one created for `featurestore_online_tablespace`, from a MySQL server with `ALTER TABLESPACE <name> ADD DATAFILE '<file>' INITIAL_SIZE = <n>G ENGINE ndbcluster`, once the data node volumes have room for the file.
+
+## Restore into a new cluster { #rondb-disk-storage-restore }
+
+A [restore into a new cluster][new-cluster-restore] creates `ts_1` from the values of the new cluster, not from the backup.
+Give it the same `InitialTablespaceSizeGiB`, `InitialTablespaceAdditionalDataFilesGiB`, `InitialTablespaceExtentSizeMiB` and `diskColumnGiB` as the backed-up cluster, or a `ts_1` at least as large with an extent size no larger, so that the restored disk columns fit: every table fragment with rows on disk takes at least one extent.
+
+================================================================================
 # High Availability and Disaster Recovery
 Source: https://docs.hopsworks.ai/latest/setup_installation/admin/ha-dr/
 
@@ -57762,7 +58920,7 @@ Every upgrade starts with [Before every upgrade][upgrade-before-every-upgrade].
 | [5.0.x to 5.1.x][upgrade-50-to-51] | The whole section, with [Kubernetes 1.34][upgrade-kubernetes-134] or later before the upgrade, a [first upgrade with Helm 4][upgrade-51-helm4], and with satellites the central cluster first ([Satellite clusters on 5.0][upgrade-50-to-51-satellites]); outside it, with the DDL SQL node disabled, [Schema migrations run on the DDL SQL node][upgrade-ddl-sql-node], and the OpenSearch [security configuration][opensearch-security-configuration] check after the roll. |
 | [5.1.x to 5.2.x][upgrade-51-to-52] | The whole section, with the read-only checks in Kafka's [Before you start][kafka4-before-you-start] before the upgrade, any KEDA or OpenShift Custom Metrics Autoscaler already on the Kubernetes cluster removed before it or the chart's [KEDA][upgrade-keda] left off, and [Kubernetes 1.37][upgrade-kubernetes-137] only after it; outside it, before the upgrade, every Changes from 5.2.x section, in the 5.2 docs: [5.2.2][docs-52-upgrade-changes-from-522] · [5.2.3][docs-52-upgrade-changes-from-523] · [5.2.4][docs-52-upgrade-changes-from-524] · [5.2.5][docs-52-upgrade-changes-from-525] · [5.2.6][docs-52-upgrade-changes-from-526] · [5.2.7][docs-52-upgrade-changes-from-527]; for Istio 1.30, [Istio 1.30][upgrade-istio-130] on this page; with satellites, every satellite before the central cluster ([OpenSearch][opensearch-satellite-clusters], [Kafka][kafka4-before-you-start]). |
 | Patch upgrade to the latest 5.2 release | Before the upgrade, the Changes from 5.2.x sections of the releases it crosses, in the 5.2 docs: [5.2.2][docs-52-upgrade-changes-from-522] · [5.2.3][docs-52-upgrade-changes-from-523] · [5.2.4][docs-52-upgrade-changes-from-524] · [5.2.5][docs-52-upgrade-changes-from-525] · [5.2.6][docs-52-upgrade-changes-from-526] · [5.2.7][docs-52-upgrade-changes-from-527]; from 5.2.0, [Feature groups shared with a subset of their features][upgrade-trino-subset-shares] and the OpenSearch [security configuration][opensearch-security-configuration] check after the roll; crossing 5.2.4 with satellites, central before its satellites ([Strimzi 1.3][upgrade-strimzi-13]); crossing 5.2.6, [Istio 1.30][upgrade-istio-130] on this page. |
-| [5.2.x to 5.3.x][upgrade-52-to-53] | The whole section, read before the upgrade: many of its changes need a step before `helm upgrade`, in its values or after it, such as [Additional upgrade prerequisites][upgrade-additional-prerequisites], [Local storage engines on the SQL nodes][upgrade-serving-storage-engines], [Logstash 9][upgrade-logstash-9] and [Jupyter servers][upgrade-53-jupyter-servers]. |
+| [5.2.x to 5.3.x][upgrade-52-to-53] | The whole section, read before the upgrade: many of its changes need a step before `helm upgrade`, in its values or after it, such as [Additional upgrade prerequisites][upgrade-additional-prerequisites], [Envoy Gateway][upgrade-envoy-gateway], [LLM Gateway][upgrade-llm-gateway], [Local storage engines on the SQL nodes][upgrade-serving-storage-engines], [Logstash 9][upgrade-logstash-9] and [Jupyter servers][upgrade-53-jupyter-servers]. |
 | [5.3.x to 5.4.x][upgrade-53-to-54], prepared on 5.3 | The whole section, on 5.3 before the upgrade, which does not start while [Envoy Gateway][upgrade-envoy-gateway] is off or a Knative-mode deployment is running. |
 
 [docs-52-upgrade-changes-from-522]: https://docs.hopsworks.ai/5.2/setup_installation/admin/upgrade/#upgrade-changes-from-522
@@ -57975,7 +59133,7 @@ OpenSearch stays on 3.8.0.
 An upgrade from 5.2.0 or 5.2.1 also gets the [changes from 5.2.2][upgrade-changes-from-522].
 An upgrade from 5.2.0 also crosses two changes of 5.2.1, described under 5.1.x to 5.2.x: [Feature groups shared with a subset of their features][upgrade-trino-subset-shares], and the OpenSearch [Security configuration][opensearch-security-configuration], which addresses a vulnerability.
 
-Before upgrading, review the [cluster overview permissions][upgrade-cluster-overview-access], [debug terminal credentials][upgrade-debug-terminal-credentials], [Trino resource defaults][upgrade-trino-resource-defaults], and [Hopsworks heap with `auto_jvm: false`][upgrade-hopsworks-heap-percentage].
+Before upgrading, review [Envoy Gateway][upgrade-envoy-gateway] and the [LLM Gateway][upgrade-llm-gateway], both on by default, the [cluster overview permissions][upgrade-cluster-overview-access], [debug terminal credentials][upgrade-debug-terminal-credentials], the [Git custom CA ConfigMap][upgrade-git-custom-ca-label], [Trino resource defaults][upgrade-trino-resource-defaults], and [Hopsworks heap with `auto_jvm: false`][upgrade-hopsworks-heap-percentage].
 
 ### Consul ACL initialization with ArgoCD 3.6.4 { #upgrade-53-consul-argocd-diff }
 
@@ -58047,6 +59205,65 @@ End existing admin debug sessions before upgrading.
 Upgrade the chart and backend together and wait for both Hopsworks deployments to roll out before opening new sessions.
 Set `hopsworks.adminDebug.serviceAccountName` in Helm to choose the terminal's account, or leave it empty to run without a mounted Kubernetes token.
 See [Configure the debug terminal][hopsworks-configure-debug-terminal].
+
+### Git custom CA ConfigMap { #upgrade-git-custom-ca-label }
+
+Only clusters that set `git_custom_ca_configmap` need this step.
+Because of a security fix, Hopsworks uses that ConfigMap only where it carries the label `hopsworks.ai/managed`.
+Before the upgrade, publish it again in every project namespace from your own copy of the CA certificates, with the label, and add the label where you distribute it, so new projects get it too.
+Save this script as `publish-git-ca.sh` and run it with its four values, for example `CA_FILE=corp-ca.pem NAME=corp-ca KEY=ca.crt SELECTOR=hopsworks.ai/project bash publish-git-ca.sh`.
+`NAME` and `KEY` are the values of `git_custom_ca_configmap` and `git_custom_ca_configmap_key`.
+`SELECTOR` selects the project namespaces of this release as the pod admission policy does in [Additional upgrade prerequisites][upgrade-additional-prerequisites]: the key of `global._hopsworks.projectPodSecurity.namespaceLabel`, followed, when several releases share the cluster, by this release's `namespaceMatchLabels`.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+CA_FILE="${CA_FILE:-}"   # PEM file of the CA certificates
+NAME="${NAME:-}"         # value of git_custom_ca_configmap
+KEY="${KEY:-}"           # value of git_custom_ca_configmap_key
+SELECTOR="${SELECTOR:-}" # this release's project namespaces, for example hopsworks.ai/project,tenant=team-a
+
+fail() { echo "error: $*" >&2; exit 1; }
+[ -n "$SELECTOR" ] || fail "set SELECTOR to the project namespaces of this release"
+[ -n "$NAME" ] || fail "set NAME to the value of git_custom_ca_configmap"
+[[ "$KEY" =~ ^[-._a-zA-Z0-9]+$ ]] || fail "set KEY to the value of git_custom_ca_configmap_key"
+[ -s "$CA_FILE" ] && grep -q -- '-----BEGIN CERTIFICATE-----' "$CA_FILE" \
+  || fail "CA_FILE is not a PEM certificate file: '$CA_FILE'"
+namespaces=$(kubectl get namespaces -l "$SELECTOR" -o jsonpath='{.items[*].metadata.name}')
+[ -n "$namespaces" ] || fail "no namespace matches '$SELECTOR'"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+kubectl create configmap "$NAME" --from-file="$KEY=$CA_FILE" --dry-run=client -o json \
+  | kubectl label --local -f - hopsworks.ai/managed=true -o json > "$tmp/configmap.json"
+data=$(kubectl create configmap "$NAME" --from-file="$KEY=$CA_FILE" --dry-run=client -o jsonpath='{.data}')
+# One patch: the CA and the label, and the CA's copy under binaryData, if any, removed.
+printf '{"metadata":{"labels":{"hopsworks.ai/managed":"true"}},"data":%s,"binaryData":{"%s":null}}' \
+  "$data" "$KEY" > "$tmp/patch.json"
+
+publish() { # namespace, dry-run mode (server or none)
+  if [ -n "$(kubectl -n "$1" get configmap "$NAME" --ignore-not-found -o name)" ]; then
+    kubectl -n "$1" patch configmap "$NAME" --type=merge --patch-file="$tmp/patch.json" --dry-run="$2"
+  else
+    kubectl -n "$1" create -f "$tmp/configmap.json" --dry-run="$2"
+  fi
+}
+for ns in $namespaces; do publish "$ns" server > /dev/null; done
+for ns in $namespaces; do publish "$ns" none; done
+```
+
+The script checks every namespace with a server-side dry run before it writes, and stops at the first error with a non-zero exit; running it again is safe.
+In a ConfigMap that exists, it changes only the `KEY` entry and the label in one patch, moving the entry out of `binaryData` if it is there, and keeps the other keys, labels and annotations.
+Without the label, Git operations started from the UI fail with an error naming the ConfigMap, and Git in Jupyter, terminals and agent jobs trusts the public CAs only.
+Hopsworks writes the CA bundle of those pods to a ConfigMap named `hopsworks-git-ca` in each project namespace and leaves one it did not write as it is, so rename a ConfigMap of your own with that name.
+
+### Copilot agent tasks { #upgrade-copilot-agent-tasks }
+
+Because of a security fix, an agent task that runs GitHub Copilot uses the GitHub token saved in **Account settings > Git providers** as its login only in runs its owner starts, when the task has **Give the agent my git credentials** checked.
+Other runs of a task that relied on that token have no Copilot login, and their log shows `WARNING: no Copilot credentials found`.
+After the upgrade, the owner of each such task either adds a GitHub AI provider key under **Project Settings > Agents** or a Copilot login in the Terminal, or opens the task, checks **Give the agent my git credentials** and saves it.
+Scheduled runs start as the task's creator, so they get the token only when the creator is the owner who checked it.
 
 ### Hopsworks heap with `auto_jvm: false` { #upgrade-hopsworks-heap-percentage }
 
@@ -58549,17 +59766,24 @@ The dataset's tags move into the database the next time they are read, or at the
 
 ### Envoy Gateway { #upgrade-envoy-gateway }
 
-New in 5.3 and off by default: [Envoy Gateway][envoy-gateway] routes Standard-mode model deployments through the Kubernetes Gateway API, with Istio still the front door.
+New in 5.3 and on by default: [Envoy Gateway][envoy-gateway] routes Standard-mode model deployments through the Kubernetes Gateway API, with Istio still the front door.
 
-- **Nothing moves unless you enable it.**
-  An upgrade that leaves `global._hopsworks.envoyGateway` alone routes every request as before.
+- **The upgrade moves the Standard-mode deployments.**
+  With the default values, one upgrade installs Envoy Gateway and moves each deployment once its new routes are accepted, without a restart; the move itself fails no request.
+  The preparation in step 1 below applies to that upgrade too.
+  To check the Gateway before any deployment moves, upgrade twice as below.
+  To stay on Istio, set `envoyGateway.enabled: false` and `envoyGateway.aiGateway.enabled: false`; 5.4 needs it on.
+  A cluster without KServe (`hopsworks.variables.kube_kserve_installed: false`), a satellite included, gets neither gateway and needs no values change.
+- **On an airgapped cluster, mirror the three [images][envoy-gateway-images]** before the upgrade.
+- **Roll back with `helm upgrade`, not `helm rollback`.**
+  Set `kserveStandardMode: false` and `aiGateway.enabled: false`, then `enabled: false` once the deployments are back on Istio, as described under [Turn it off or uninstall][envoy-gateway-uninstall].
 - **Two components restart during the upgrade.**
   The KServe controller restarts, and the running deployments keep serving meanwhile.
   From 5.3 it also restarts on any later upgrade that changes its ingress configuration, such as turning Envoy Gateway routing on or off.
   `model-serving-authenticator` restarts with a new listener for the Gateway.
   While its old pod is replaced, a few requests can get a 403, because the 5.2 pod stops without waiting for the new one; from 5.3 its restarts wait, so later ones lose no request.
 
-To enable it in a cluster with running deployments, upgrade twice, so that the Gateway is up before any deployment moves.
+To move a cluster with running deployments in two upgrades, so that the Gateway is up before any deployment moves:
 Clients keep their endpoint, Knative-mode deployments stay on Istio, and no deployment restarts.
 
 1. **Prepare.**
@@ -58584,11 +59808,12 @@ Clients keep their endpoint, Knative-mode deployments stay on Istio, and no depl
     global:
       _hopsworks:
         envoyGateway:
-          enabled: true
           kserveStandardMode: false
+          aiGateway:
+            enabled: false
     ```
 
-    Set `kserveStandardMode: false` explicitly: it defaults to `true`, which would also move the deployments in this upgrade.
+    Both default to `true`, which would also move the deployments and publish the [LLM Gateway][upgrade-llm-gateway] in this upgrade, and the LLM Gateway needs `kserveStandardMode`.
     The deployments keep their Istio routes, so no traffic moves yet.
     The Gateway is ready when it reports `Programmed`:
 
@@ -58599,7 +59824,8 @@ Clients keep their endpoint, Knative-mode deployments stay on Istio, and no depl
     Hopsworks checks the rest itself before it moves a deployment: the Gateway's policy, the routes and a request through Envoy.
     You can stay at this step for as long as you need.
 
-3. **Move the deployments** with `helm upgrade` and `kserveStandardMode: true`.
+3. **Move the deployments** with `helm upgrade`, without the two values of step 2.
+    This also turns the LLM Gateway on, so do its preparation first.
     The KServe controller restarts, and Hopsworks starts moving the Standard-mode deployments within a minute.
     Each one moves once its new routes are accepted, and its Istio route keeps serving until then; a deployment still waiting is retried every minute.
     A deployment that is not ready is picked up after it becomes ready, at the next full pass, every ten minutes.
@@ -58737,15 +59963,16 @@ No action is needed unless `hopsworks.opensearchReindex.enabled` is `false` or t
 
 ### LLM Gateway { #upgrade-llm-gateway }
 
-The [LLM Gateway][llm-gateway] is new in 5.3 and off by default.
+The [LLM Gateway][llm-gateway] is new in 5.3 and on by default, with Envoy Gateway.
 On top of Envoy Gateway, `global._hopsworks.envoyGateway.aiGateway.enabled` gives every project one OpenAI-compatible endpoint, `<inference endpoint>/v1/<project>/v1/...`, for its Standard-mode vLLM deployments.
 It brings the LLM Gateway controller, its six CRDs and a dedicated AI Gateway, a Redis and Envoy Gateway's rate-limit service for the [rate limits][llm-gateway-rate-limits], an access log on the AI Gateway's Envoy, and Grafana dashboards.
-[Tracing][llm-gateway-tracing] has a switch of its own, `aiGateway.tracing.enabled`, also off by default.
+[Tracing][llm-gateway-tracing] has a switch of its own, `aiGateway.tracing.enabled`, also on by default; with an external RonDB, use 26.02.14 or later or turn it off.
 
-An upgrade that leaves `aiGateway` alone changes nothing: the Istio Lua filter is the same, no object is added, and the backend finds no `envoy-ai-gateway-config` ConfigMap and does nothing.
-Rendering fails when `aiGateway.enabled` is on and `envoyGateway.enabled` is off.
+To upgrade without it, set `aiGateway.enabled: false`.
+Rendering fails when `aiGateway.enabled` is on and `envoyGateway.enabled` or `envoyGateway.kserveStandardMode` is off.
+A cluster without KServe (`hopsworks.variables.kube_kserve_installed: false`), a satellite included, gets no LLM Gateway and needs no values change.
 
-Before enabling, as listed under [How to enable it][llm-gateway-enable]:
+Before the upgrade that turns it on, as listed under [Install and upgrade][llm-gateway-enable]:
 
 - Stop the started deployments named `v1`, or recreate them under another name.
   Once the feature is on, such a deployment answers `404` through the Istio ingress and is not served by the LLM Gateway; it keeps answering through the Envoy Gateway.
@@ -58753,7 +59980,7 @@ Before enabling, as listed under [How to enable it][llm-gateway-enable]:
 - On an airgapped cluster, mirror the four images.
 - If your values restate the Prometheus `scrape_configs`, keep the chart's two `gen_ai_*` relabel rules, or rendering fails while [external providers][llm-gateway-external-providers] are on.
 
-Enable with one `helm upgrade`: no predictive pod, Knative pod or `kserve-ingress-gateway` pod restarts, and the AI Gateway's Envoy pods roll once when the first route attaches.
+When it turns on, no predictive pod, Knative pod or `kserve-ingress-gateway` pod restarts, and the AI Gateway's Envoy pods roll once when the first route attaches.
 Data Owners can then turn the LLM Gateway off per project and per deployment, both on by default.
 Disable with one upgrade with `aiGateway.enabled: false`, as described under [Turn it off][llm-gateway-disable], which also lists what a `helm rollback` leaves behind and how to remove it.
 
@@ -58763,7 +59990,7 @@ Disable with one upgrade with `aiGateway.enabled: false`, as described under [Tu
 The upgrade deletes the variables `platform_intelligence_llm_api_key`, `platform_intelligence_llm_base_url` and `platform_intelligence_llm_model`, and the chart ignores the Helm values of the same names.
 Platform Intelligence stays off after the upgrade until an administrator:
 
-1. Enables the LLM Gateway, as described under [How to enable it][llm-gateway-enable].
+1. Enables the LLM Gateway, as described under [Install and upgrade][llm-gateway-enable].
 2. Registers the provider as an [external provider][llm-gateway-external-providers], with its key, and gives its model to the projects that use Platform Intelligence.
 3. Sets that model as the [cluster default model][llm-gateway-cluster-default], or as the [default model][llm-gateway-project-default] of each project.
 
@@ -65160,6 +66387,7 @@ When you upgrade, read the breaking changes of every release between yours and t
 | [5.1.2][hopsworks-5-1-2] | 2026-10-16 | [5.1.2](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.1.2) |
 | [5.1.1][hopsworks-5-1-1] | 2026-10-09 | [5.1.1](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.1.1) |
 | [5.1.0][hopsworks-5-1-0] | 2026-09-24 | [5.1.0](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.1.0) |
+| [5.0.16][hopsworks-5-0-16] | 2026-12-14 | [5.0.11](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.11) |
 | [5.0.15][hopsworks-5-0-15] | 2026-11-11 | [5.0.11](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.11) |
 | [5.0.14][hopsworks-5-0-14] | 2026-10-16 | [5.0.10](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.10) |
 | [5.0.13][hopsworks-5-0-13] | 2026-09-28 | [5.0.9](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.9) |
@@ -66631,6 +67859,98 @@ Source: https://docs.hopsworks.ai/latest/releases/5.0/
 
 The releases of Hopsworks 5.0, newest first.
 
+## 5.0.16 { #hopsworks-5-0-16 }
+
+Helm chart 5.0.16 · Released on 2026-12-14 · Changes since [5.0.15][hopsworks-5-0-15] · Python client [5.0.11](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.11), unchanged
+
+### What's changed
+
+- [API] [FRONTEND] Fixed job starts and feature group commits waiting up to minutes behind the renewal of job tokens on clusters with many projects.
+- [API] [FRONTEND] Fixed failed metric pushes of Spark jobs writing an error with a stack trace to the run's `stdout.log` every interval; they now go to `stderr.log`.
+- [API] Fixed OnlineFS writing a project's topic to the online feature store again from its start when it couldn't read the project's saved Kafka offsets; it now stops and restarts instead, resuming from them once they can be read.
+- [API] Added a Trino reconcile, run a minute after Hopsworks starts, every 5 minutes and on `POST /admin/trino/reconcile`, that rebuilds the Trino users and groups of project members from the Hopsworks database, such as after a restore.
+  It also repairs the Trino password of a member that no longer matches the one Hopsworks stores, and moves the member's Superset Trino connection onto it, keeping its datasets and charts.
+- [API] Fixed reads through the ArrowFlight server failing with `Could not read data using Hopsworks Query Service` when they filter on a numeric partition column that has null values, such as reading the feature logs of a feature view filtered by model.
+- [FRONTEND] Changed the UI to show and take every date and time in the browser's time zone, where some screens used UTC; recurring job schedules are entered in local time and saved in UTC, so their local run time moves when the UTC offset changes.
+- [FRONTEND] Fixed the job schedule editor changing the weekdays of a schedule when it reopened, such as Monday and Wednesday as Tuesday and Thursday, and shifting dates across daylight saving changes.
+- [FRONTEND] Fixed the group mapping pages offering the **Feature store restricted** role, which a mapping can't have, finding no LDAP groups with the configured group filter, letting only one group be picked, and submitting the picked groups under another group source when that source was chosen.
+- [HELM] Fixed `helm upgrade` leaving a schema migration permanently failed when it ran during the RonDB rolling restart.
+  The Deployments that wait for that restart now get `global._hopsworks.rondbRolloutProgressDeadlineSeconds` (3600) as their progress deadline; raise it together with the `helm upgrade` timeout if your RonDB rolling restart takes longer.
+- [HELM] Fixed the RonDB MySQL servers staying in Init after a restart until a data node that was down came back, although its replica kept serving; they now wait for it at most `rondb.rondb.timeoutsMinutes.waitAllDatanodes` minutes (2).
+- [HELM] Fixed the RonDB data nodes filling their disk-column volume at the first start when `rondb.rondb.resources.requests.storage.classes.diskColumns` gives disk columns their own volume above about 60 GiB.
+- [HELM] Fixed a RonDB MySQL server aborting during an in-place restore, when the MySQL users Job ran alongside the setup Job.
+- [HELM] Fixed the Prometheus Pushgateway growing until it was OOM-killed, and the metrics of finished Spark runs staying in Prometheus: Hopsworks now deletes the groups that stopped pushing, after `hopsworks.variables.pushgateway_group_ttl_minutes` (15).
+- [HELM] Added `kafka.cluster.kafka.livenessProbe` and `readinessProbe`, and the same two under `kafka.cluster.zookeeper`, so that brokers that take longer to start than Strimzi's default probes allow aren't restarted in a loop.
+- [HELM] Added `rondb.rondb.mysql.config.disabledStorageEngines`, which makes the RonDB MySQL servers that serve queries refuse local storage engines such as InnoDB; it takes effect only with the DDL MySQL server enabled, which keeps them for the migrations.
+- [HELM] Changed the extent size of the initial RonDB tablespace from 16 MiB to 1 MiB (`rondb.rondb.rondbConfig.InitialTablespaceExtentSizeMiB`), so that each table with on-disk columns takes less of it; it applies only where RonDB creates the tablespace, on a new cluster or a restore, and an existing tablespace keeps its extent size.
+- Addressed vulnerabilities in the Payara, Hopsworks, Hopsworks CA, Hopsworks database migration, MySQL Connector/J, base environment, storage initializer, ArrowFlight, Strimzi operator, Kafka, Spark operator, remote shuffle service, Consul, Hive Metastore, Trino, OpenSearch, OpenSearch Dashboards, OpenSearch metrics exporter, Filebeat, Logstash, Grafana, Superset, Prometheus, Prometheus config reloader, Prometheus node exporter, Alertmanager, Pushgateway, Prometheus adapter and kube-state-metrics images, and in the MySQL and Redis of Superset.
+
+### Breaking changes
+
+- [API] [FRONTEND] [HELM] Scheduled job runs, and runs started by hand of a job with an enabled schedule or a saved backfill window, no longer get the `-start_time` argument (`-p start_time` for a Python notebook) appended to their arguments.
+  Read `HOPS_END_TIME`, the value the argument carried when the schedule has no start offset, or `HOPS_START_TIME` for the start of the window, or set `hopsworks.variables.job_start_time_argument_enabled: true` for jobs that still parse the argument and on clusters that schedule Ray jobs ([scheduling jobs][docs-schedule-job-start-time]).
+- [HELM] If you install with Argo CD, or render the chart without cluster access, and set both `rondb.rondb.resources.requests.storage.classes.diskColumns` and a `rondb.rondb.resources.requests.storage.diskColumnGiB` of 34 or more, set `global._hopsworks.mode: upgrade` and set `rondb.rondb.resources.requests.storage.diskColumnVolumeGiB` to the request of the `rondb-ndbmtd-dc` volume claim of the data node StatefulSets (`diskColumnGiB` + 2), or Kubernetes rejects the update of those StatefulSets.
+- [HELM] If your values set `kafka.cluster.kafka.version` to a value spanning several lines to pass probe settings, move them to `kafka.cluster.kafka.livenessProbe` and `kafka.cluster.kafka.readinessProbe`: the schema now rejects such a version, and `helm upgrade` fails before changing anything.
+- [HELM] If a Trino catalog's server certificate chains to a root that Mozilla no longer trusts for TLS, such as DigiCert Global Root CA or an Entrust root, add its CA to the catalog's own truststore: the Trino image no longer trusts those roots.
+
+### Deprecations
+
+- [API] [FRONTEND] Deprecated the `-start_time` argument of scheduled job runs; `HOPS_START_TIME` and `HOPS_END_TIME` carry the same window.
+
+### Upgraded components
+
+| Component | 5.0.15 | 5.0.16 |
+| --------- | ------ | ------ |
+| Alertmanager | 0.34.2-alpine-h2.0 | 0.34.2-alpine-h4.0 |
+| ArrowFlight server | 5.0.4 | 5.0.5 |
+| Base environment images | 5.0.12 | 5.0.13 |
+| Consul | 1.16.4-alpine-h1 | 1.16.4-alpine-h2 |
+| Filebeat | 8.19.23 | 8.19.26 |
+| Grafana | 12.4.14-h0.1 | 12.4.16-h0.1 |
+| Hive Metastore | 3.0.0.14.7-v2 | 3.0.0.14.7-v3 |
+| Kafka | 3.9.1 | 3.9.2 |
+| kube-state-metrics | 2.20.0-alpine-h2.1 | 2.20.0-alpine-h4.2 |
+| Logstash | 7.17.29.8 | 7.17.29.9 |
+| MySQL Connector/J | 8.0.21.2 | 8.0.21.3 |
+| OnlineFS | 2.3.5 | 2.3.7 |
+| OpenSearch | 1.3.6.3 | 1.3.6.5 |
+| OpenSearch Dashboards | 1.3.6.10 | 1.3.6.12 |
+| OpenSearch metrics exporter | 1.11.0-alpine-h2.1 | 1.11.0-alpine-h4.2 |
+| Payara | 6.2024.12-jdk17.8.3 | 6.2024.12-jdk17.8.5 |
+| Prometheus | 3.15.1-alpine-h2.0 | 3.15.1-alpine-h4.0 |
+| Prometheus adapter | 0.12.0-alpine-h2.1 | 0.12.0-alpine-h4.2 |
+| Prometheus config reloader | 0.93.1-alpine-h2.1 | 0.95.2-alpine-h4.0 |
+| Prometheus node exporter | 1.12.1-alpine-h2.1 | 1.12.1-alpine-h4.2 |
+| Pushgateway | 1.11.3-alpine-h2.1 | 1.11.3-alpine-h4.2 |
+| Remote shuffle service (Apache Uniffle) | 0.10.8.3 | 0.10.8.4 |
+| Remote shuffle service init image | 0.9.3 | 0.9.4 |
+| RonDB | 26.02.13 | 26.02.16 |
+| Spark operator | 2.2.1-h6 | 2.2.1-h7 |
+| Storage initializer | 5.0.0 | 5.0.4 |
+| Strimzi | 0.45.1-h5 | 0.45.2-h2 |
+| Superset | 6.0.0p4.7 | 6.0.0p4.9 |
+| Superset init image | 0.14.0-alpine-h2.1 | 0.14.0-alpine-h4.2 |
+| Superset MySQL | 8.4.13-ubuntu24.04-h1 | 8.4.13-ubuntu24.04-h2 |
+| Superset MySQL metrics exporter | 0.20.0-alpine-h2.1 | 0.20.0-alpine-h4.2 |
+| Superset MySQL volume permissions image | 12-alpine-h2.1 | 12-alpine-h4.1 |
+| Superset Redis | 7.4.11-alpine-h4 | 7.4.12-alpine-h0 |
+| Superset Redis metrics exporter | 1.90.0-alpine-h2.1 | 1.90.0-alpine-h4.1 |
+| Trino | 480.1-v3 | 480.1-v4 |
+
+### Configuration changes
+
+- [HELM] Added `rondb.rondb.rondbConfig.InitialTablespaceExtentSizeMiB`, the extent size of the initial tablespace, default 1, where the chart used 16; RonDB reads it only when it creates the tablespace.
+- [HELM] Added `hopsworks.variables.job_start_time_argument_enabled`, default `false`, which appends the deprecated `-start_time` argument to scheduled job runs again.
+- [HELM] Fixed `kafka.cluster.kafka.services.pods.annotations` rejecting annotations other than the Prometheus scrape annotations; other annotations now reach the broker pods.
+- [HELM] Added `global._hopsworks.rondbRolloutProgressDeadlineSeconds`, the progress deadline of the Deployments that wait for the RonDB rolling restart.
+- [HELM] Added `kafka.cluster.kafka.livenessProbe`, `kafka.cluster.kafka.readinessProbe`, `kafka.cluster.zookeeper.livenessProbe` and `kafka.cluster.zookeeper.readinessProbe`; empty keeps Strimzi's defaults.
+- [HELM] Added `hopsworks.variables.pushgateway_group_ttl_minutes`, `hopsworks.variables.pushgateway_monitor_interval_ms` and `hopsworks.variables.pushgateway_cleaner_batch_size`: how long a Pushgateway group may stop pushing before Hopsworks deletes it, how often it checks, and how many groups one pass deletes.
+- [HELM] Added `rondb.rondb.resources.requests.storage.diskColumnVolumeGiB`, the size of the disk-column volume where the chart can't read it from the cluster.
+- [HELM] Added `rondb.rondb.timeoutsMinutes.waitAllDatanodes`, how long the RonDB MySQL servers wait for a down data node at start.
+- [HELM] Added `rondb.rondb.mysql.config.disabledStorageEngines`, the local storage engines the serving RonDB MySQL servers refuse.
+- [HELM] Added `rondb.rondb.rdrs.internal.maxBytesPerNdbExecute`, `rondb.rondb.rdrs.featureStore.decodeThreads` and `rondb.rondb.rdrs.featureStore.nativeAvroDecoder`, RonDB REST server settings for batch reads and feature decoding.
+- [HELM] Changed the Consul image in `values.consul.yaml` and `values.airgap.yaml` to `1.16.4-alpine-h2`; upgrade a separately installed Consul with the 5.0.16 `values.consul.yaml` to get the new image.
+
 ## 5.0.15 { #hopsworks-5-0-15 }
 
 Helm chart 5.0.15 · Released on 2026-11-11 · Changes since [5.0.14][hopsworks-5-0-14] · Python client [5.0.11](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.11)
@@ -67425,3 +68745,4 @@ No upgrade steps are listed for this release.
 [docs-model-server]: https://docs.hopsworks.ai/5.0/user_guides/mlops/serving/predictor/#model-server
 [docs-values-kafka-broker-annotations]: https://docs.hopsworks.ai/5.0/setup_installation/common/helm_chart_values/kafka/#helm.kafka.cluster.kafka.externalLoadBalancer.brokerAnnotations
 [docs-values-olk-filebeat-namespace-selector]: https://docs.hopsworks.ai/5.0/setup_installation/common/helm_chart_values/olk/#helm.olk.filebeat.namespaceSelector
+[docs-schedule-job-start-time]: https://docs.hopsworks.ai/5.0/user_guides/projects/jobs/schedule_job/#legacy-start_time-argument
